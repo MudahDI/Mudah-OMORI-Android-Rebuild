@@ -46,7 +46,7 @@ public class GameActivity extends Activity {
                             mWebView.eval("Input._editControls();");
                             break;
                         case 3: // Visual Enhancement
-                            mWebView.eval("Input._editVisualEnhancement();");
+                            mWebView.eval("if (typeof window.NWCompatOpenVisualEnhancement === 'function') { window.NWCompatOpenVisualEnhancement(); } else { console.error('NWCompat Visual Enhancement is not initialized'); }");
                             break;
                         case 4: // Quit game
                             mQuitDialog.show();
