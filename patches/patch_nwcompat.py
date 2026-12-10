@@ -103,6 +103,42 @@ replace_once(
         };""",
 )
 
+
+replace_once(
+    "patches/common/gamepad.js",
+    '        makeTrigger("trigger-right", { x: "right", y: "top" }, "RB", 5);',
+    '''        makeTrigger("trigger-right", { x: "right", y: "top" }, "RB", 5);
+
+        const fpsIndicator = document.createElement("div");
+        fpsIndicator.className = "fps-indicator";
+        fpsIndicator.textContent = "FPS 30";
+        gamepadRoot.appendChild(fpsIndicator);
+
+        const visibilityToggle = document.createElement("button");
+        visibilityToggle.className = "controls-visibility";
+        visibilityToggle.type = "button";
+        visibilityToggle.setAttribute("aria-label", "Hide touch controls");
+        visibilityToggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>';
+        visibilityToggle.addEventListener("click", () => {
+            TouchInput._toggleTouchInput();
+            const hidden = !TouchInput._touchInputEnabled;
+            visibilityToggle.setAttribute("aria-label", hidden ? "Show touch controls" : "Hide touch controls");
+            visibilityToggle.classList.toggle("is-hidden", hidden);
+        });
+        gamepadRoot.appendChild(visibilityToggle);''',
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    '''        TouchInput._toggleTouchInput = function () {
+            this._touchInputEnabled = !this._touchInputEnabled;
+        };''',
+    '''        TouchInput._toggleTouchInput = function () {
+            this._touchInputEnabled = !this._touchInputEnabled;
+            gamepadRoot.classList.toggle("controls-hidden", !this._touchInputEnabled);
+        };''',
+)
+
 css = root / "nwcompat.css"
 source = css.read_text(encoding="utf-8")
 marker = "/* OMORI-inspired mobile controls */"
@@ -233,5 +269,72 @@ source += """
     transform: scale(0.98);
 }
 """
+
 css.write_text(source, encoding="utf-8")
+
+retro_css = """
+.nwcompat-gamepad {
+    --nwcompat-gamepad-button-size: 60px;
+    --retro-fill: rgba(35, 38, 44, 0.82);
+    --retro-edge: rgba(224, 226, 230, 0.78);
+    --retro-text: #e5e6e8;
+}
+.nwcompat-gamepad .pad-wrap { filter: drop-shadow(0 3px 5px rgba(0,0,0,.35)); }
+.nwcompat-gamepad .button {
+    background: var(--retro-fill);
+    color: var(--retro-text);
+    outline: 2px solid var(--retro-edge);
+    outline-offset: -3px;
+    font-family: monospace;
+    font-weight: 700;
+    text-shadow: 0 1px 2px #000;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 2px 0 rgba(0,0,0,.45);
+}
+.nwcompat-gamepad .button.round { border-radius: 34%; }
+.nwcompat-gamepad .button.square { border-radius: 9px; }
+.nwcompat-gamepad .button.active {
+    color: #202228;
+    background: #d9dce0;
+    outline-color: #fff;
+    transform: translateY(1px);
+    box-shadow: inset 0 1px 3px rgba(0,0,0,.3);
+}
+.nwcompat-gamepad #pad-left .button,
+.nwcompat-gamepad #pad-right .button {
+    color: #e1e3e6;
+    background: rgba(42,45,51,.86);
+}
+.nwcompat-gamepad #pad-left .button { font-size: 145%; }
+.nwcompat-gamepad #trigger-left,
+.nwcompat-gamepad #trigger-right {
+    top: 50% !important;
+    bottom: auto !important;
+    transform: translateY(-50%);
+}
+.nwcompat-gamepad .fps-indicator {
+    position: absolute; top: 12px; left: 12px;
+    padding: 5px 8px; color: rgba(235,237,240,.78);
+    background: rgba(24,26,30,.48);
+    border: 1px solid rgba(220,223,228,.25);
+    border-radius: 5px; font: 11px/1 monospace;
+    letter-spacing: .04em; pointer-events: none;
+}
+.nwcompat-gamepad .controls-visibility {
+    position: absolute; right: 12px; bottom: 12px;
+    width: 34px; height: 34px; display: grid;
+    place-items: center; padding: 7px;
+    border: 1px solid var(--retro-edge); border-radius: 8px;
+    color: #e5e6e8; background: rgba(35,38,44,.78);
+    pointer-events: auto; z-index: 2;
+}
+.nwcompat-gamepad .controls-visibility svg {
+    width: 100%; height: 100%; fill: none;
+    stroke: currentColor; stroke-width: 1.7;
+    stroke-linecap: round; stroke-linejoin: round;
+}
+.nwcompat-gamepad .controls-visibility.is-hidden { opacity: .58; }
+.nwcompat-gamepad.controls-hidden .pad-wrap,
+.nwcompat-gamepad.controls-hidden .fps-indicator { visibility: hidden; }
+"""
+css.write_text(css.read_text(encoding="utf-8") + retro_css, encoding="utf-8")
 print("NWCompat Android patch applied with source validation.")
