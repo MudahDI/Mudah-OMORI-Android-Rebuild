@@ -175,17 +175,10 @@ public class AchievementActivity extends Activity {
                 getColor(unlocked ? R.color.app_text_primary : R.color.app_text_secondary), true);
         row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
 
-        Button toggle = new Button(this);
-        toggle.setText(unlocked ? "COMPLETED" : "MARK DONE");
-        toggle.setTextSize(9);
-        toggle.setAllCaps(false);
-        toggle.setMinHeight(dp(34));
-        toggle.setPadding(dp(8), 0, dp(8), 0);
-        toggle.setOnClickListener(v -> {
-            AchievementManager.setUnlocked(this, item.id, !AchievementManager.isUnlocked(this, item.id));
-            renderList();
-        });
-        row.addView(toggle);
+        TextView status = text(unlocked ? "UNLOCKED" : "LOCKED", 9,
+                getColor(unlocked ? R.color.app_accent : R.color.app_text_secondary), true);
+        status.setLetterSpacing(0.08f);
+        row.addView(status);
         card.addView(row);
 
         if (showDescriptions) {
@@ -203,7 +196,7 @@ public class AchievementActivity extends Activity {
         if (unlocked) {
             long at = AchievementManager.getUnlockedAt(this, item.id);
             String date = at > 0 ? DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault())
-                    .format(new Date(at)) : "Manually marked";
+                    .format(new Date(at)) : "Unlocked";
             TextView stamp = text("Completed · " + date, 10,
                     getColor(R.color.app_text_secondary), false);
             stamp.setPadding(0, dp(5), 0, 0);
