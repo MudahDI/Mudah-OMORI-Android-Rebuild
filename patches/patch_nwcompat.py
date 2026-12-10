@@ -15,13 +15,164 @@ def replace_once(path, old, new):
 replace_once(
     "patches/common/pixi.js",
     "                    resolution: 1,",
-    "                    resolution: Math.min(Math.max(window.devicePixelRatio || 1, 1), 2),",
+    "                    resolution: Math.min(Math.max((window.devicePixelRatio || 1) * ((nwcompat.savedData.visual && nwcompat.savedData.visual.resolutionScale) || 1), 0.5), 2),",
 )
 
 replace_once(
     "patches/common/gamepad.js",
     "        const initialButtonSize = nwcompat.savedData.gamepad.buttonSize || 56;",
     "        const initialButtonSize = nwcompat.savedData.gamepad.buttonSize || 60;",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    '        const { layouts, VirtualGamepad, Draggable, Pad, Button } = require("virtual-gamepad");',
+    """        const { layouts, VirtualGamepad, Draggable, Pad, Button } = require("virtual-gamepad");
+
+        // Grid mode also snaps dragged controls to the 32px guide.
+        let controlGridEnabled = false;
+        const originalPointerEnd = Draggable.prototype._onPointerEnd;
+        Draggable.prototype._onPointerEnd = function (event) {
+            originalPointerEnd.call(this, event);
+            if (!controlGridEnabled || !Draggable.inEditMode) return;
+            const step = 32;
+            this.options.inset.x = Math.max(0, Math.round(this.options.inset.x / step) * step);
+            this.options.inset.y = Math.max(0, Math.round(this.options.inset.y / step) * step);
+            const anchor = this.options.anchor;
+            this.el.style[anchor.x] = this.options.inset.x + "px";
+            this.el.style[anchor.y] = this.options.inset.y + "px";
+        };""",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    """        gridButton.addEventListener("click", () => {
+            gridEnabled = !gridEnabled;
+            gamepadRoot.classList.toggle("show-grid", gridEnabled);
+            gridButton.textContent = gridEnabled ? "GRID: ON" : "GRID: OFF";
+        });""",
+    """        gridButton.addEventListener("click", () => {
+            gridEnabled = !gridEnabled;
+            controlGridEnabled = gridEnabled;
+            gamepadRoot.classList.toggle("show-grid", gridEnabled);
+            gridButton.textContent = gridEnabled ? "GRID: ON · SNAP" : "GRID: OFF";
+        });""",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    """            gridEnabled = false;
+            gamepadRoot.classList.remove("show-grid");
+            gridButton.textContent = "GRID: OFF";""",
+    """            gridEnabled = false;
+            controlGridEnabled = false;
+            gamepadRoot.classList.remove("show-grid");
+            gridButton.textContent = "GRID: OFF";""",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    """        Input._editControls = function () {
+            Draggable.inEditMode = true;
+            gamepadRoot.classList.add("edit");
+        };""",
+    """        Input._editControls = function () {
+            Draggable.inEditMode = true;
+            gamepadRoot.classList.add("edit");
+        };
+
+        const visualDefaults = { resolutionScale: 1, smoothing: true, saturation: 100, contrast: 100, brightness: 100 };
+        const getVisualSettings = () => ({ ...visualDefaults, ...(nwcompat.savedData.visual || {}) });
+        const applyVisualSettings = (settings) => {
+            nwcompat.savedData.visual = { ...settings };
+            const scaleMode = settings.smoothing ? PIXI.SCALE_MODES.LINEAR : PIXI.SCALE_MODES.NEAREST;
+            PIXI.settings.SCALE_MODE = scaleMode;
+            Object.values(PIXI.utils.TextureCache).forEach((texture) => {
+                if (texture && texture.baseTexture) {
+                    texture.baseTexture.scaleMode = scaleMode;
+                    texture.baseTexture.update();
+                }
+            });
+            const renderer = Graphics._renderer;
+            if (renderer) {
+                const dpr = window.devicePixelRatio || 1;
+                renderer.resolution = Math.min(Math.max(dpr * settings.resolutionScale, 0.5), 2);
+                renderer.resize(Graphics.width, Graphics.height);
+            }
+            if (Graphics._canvas) {
+                Graphics._canvas.style.filter = "saturate(" + settings.saturation + "%) contrast(" + settings.contrast + "%) brightness(" + settings.brightness + "%)";
+            }
+            nwcompat.saveData();
+        };
+
+        Input._editVisualEnhancement = function () {
+            const current = getVisualSettings();
+            const panel = document.createElement("div");
+            panel.className = "visual-editor";
+            const title = document.createElement("div");
+            title.className = "visual-editor-title";
+            title.textContent = "VISUAL ENHANCEMENT";
+            panel.appendChild(title);
+
+            const addSlider = (label, key, min, max, step, suffix) => {
+                const group = document.createElement("label");
+                group.className = "visual-editor-group";
+                const heading = document.createElement("span");
+                heading.className = "visual-editor-label";
+                const updateHeading = () => heading.textContent = label + " · " + (key === "resolutionScale" ? Math.round(current[key] * 100) : current[key]) + suffix;
+                updateHeading();
+                const slider = document.createElement("input");
+                slider.type = "range";
+                slider.min = String(min);
+                slider.max = String(max);
+                slider.step = String(step);
+                slider.value = String(key === "resolutionScale" ? current[key] * 100 : current[key]);
+                slider.addEventListener("input", () => {
+                    current[key] = key === "resolutionScale" ? Number(slider.value) / 100 : Number(slider.value);
+                    updateHeading();
+                    applyVisualSettings(current);
+                });
+                group.append(heading, slider);
+                panel.appendChild(group);
+            };
+
+            addSlider("RENDER SCALE", "resolutionScale", 50, 100, 5, "%");
+            addSlider("SATURATION", "saturation", 70, 130, 5, "%");
+            addSlider("CONTRAST", "contrast", 80, 120, 5, "%");
+            addSlider("BRIGHTNESS", "brightness", 85, 115, 5, "%");
+
+            const smoothing = document.createElement("button");
+            smoothing.className = "visual-editor-button";
+            const updateSmoothing = () => smoothing.textContent = "TEXTURE FILTER · " + (current.smoothing ? "SMOOTH" : "CRISP");
+            updateSmoothing();
+            smoothing.addEventListener("click", () => {
+                current.smoothing = !current.smoothing;
+                updateSmoothing();
+                applyVisualSettings(current);
+            });
+            panel.appendChild(smoothing);
+
+            const actions = document.createElement("div");
+            actions.className = "visual-editor-actions";
+            const reset = document.createElement("button");
+            reset.className = "visual-editor-button";
+            reset.textContent = "RESET DEFAULT";
+            reset.addEventListener("click", () => {
+                Object.assign(current, visualDefaults);
+                panel.remove();
+                Input._editVisualEnhancement();
+                applyVisualSettings(current);
+            });
+            const close = document.createElement("button");
+            close.className = "visual-editor-button visual-editor-close";
+            close.textContent = "CLOSE";
+            close.addEventListener("click", () => panel.remove());
+            actions.append(reset, close);
+            panel.appendChild(actions);
+            gamepadRoot.appendChild(panel);
+        };
+
+        applyVisualSettings(getVisualSettings());""",
 )
 
 replace_once(
@@ -358,6 +509,30 @@ source += """
     background-size: 32px 32px;
     background-position: center center;
 }
+
+.nwcompat-gamepad .visual-editor {
+    position: absolute; z-index: 20; inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    box-sizing: border-box; width: min(390px, calc(100vw - 32px));
+    max-height: min(90vh, 620px); overflow-y: auto;
+    display: flex; flex-direction: column; gap: 13px; padding: 20px;
+    border: 1px solid #59616D; border-radius: 18px;
+    background: rgba(32, 35, 43, 0.97); color: #F4F0E8;
+    box-shadow: 0 16px 48px rgba(0,0,0,.48);
+    font-family: sans-serif; pointer-events: auto;
+}
+.nwcompat-gamepad .visual-editor-title { color: #F4F0E8; font-size: 14px; font-weight: 800; letter-spacing: .12em; }
+.nwcompat-gamepad .visual-editor-group { display: flex; flex-direction: column; gap: 6px; }
+.nwcompat-gamepad .visual-editor-label { color: #A8C9B5; font-size: 11px; font-weight: 700; letter-spacing: .07em; }
+.nwcompat-gamepad .visual-editor input[type=range] { width: 100%; accent-color: #D95C59; }
+.nwcompat-gamepad .visual-editor-button {
+    min-height: 38px; padding: 9px 12px; border: 1px solid #A9BEDB;
+    border-radius: 9px; background: rgba(169,190,219,.12);
+    color: #F4F0E8; font-size: 11px; font-weight: 800; letter-spacing: .06em;
+}
+.nwcompat-gamepad .visual-editor-actions { display: flex; gap: 8px; }
+.nwcompat-gamepad .visual-editor-actions button { flex: 1; }
+.nwcompat-gamepad .visual-editor-close { border-color: #D95C59; background: #D95C59; }
 """
 
 css.write_text(source, encoding="utf-8")
