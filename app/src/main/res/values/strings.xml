@@ -9,6 +9,7 @@
     <string name="preference_logs_clear">logs_clear</string>
     <string name="preference_refresh_rate">display_refresh_rate</string>
     <string name="preference_mod_manager">mod_manager</string>
+    <string name="preference_save_manager">save_manager</string>
 
     <string-array name="refresh_rate_entries">
         <item>System default</item>
