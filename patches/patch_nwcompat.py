@@ -111,8 +111,27 @@ replace_once(
 
         const fpsIndicator = document.createElement("div");
         fpsIndicator.className = "fps-indicator";
-        fpsIndicator.textContent = "FPS 30";
+        fpsIndicator.textContent = "FPS --";
         gamepadRoot.appendChild(fpsIndicator);
+
+        // Count actual Pixi renderer submissions rather than display refresh rate.
+        const renderer = Graphics._renderer;
+        if (renderer && typeof renderer.render === "function") {
+            const originalRender = renderer.render.bind(renderer);
+            let renderedFrames = 0;
+            let lastSampleTime = performance.now();
+            renderer.render = function (...args) {
+                renderedFrames += 1;
+                const now = performance.now();
+                const elapsed = now - lastSampleTime;
+                if (elapsed >= 1000) {
+                    fpsIndicator.textContent = "FPS " + Math.round(renderedFrames * 1000 / elapsed);
+                    renderedFrames = 0;
+                    lastSampleTime = now;
+                }
+                return originalRender(...args);
+            };
+        }
 
         const visibilityToggle = document.createElement("button");
         visibilityToggle.className = "controls-visibility";
@@ -305,11 +324,11 @@ retro_css = """
     background: rgba(42,45,51,.86);
 }
 .nwcompat-gamepad #pad-left .button { font-size: 145%; }
-.nwcompat-gamepad #trigger-left,
-.nwcompat-gamepad #trigger-right {
-    top: 50% !important;
-    bottom: auto !important;
-    transform: translateY(-50%);
+.nwcompat-gamepad #pad-left #left,
+.nwcompat-gamepad #pad-left #right {
+    position: relative;
+    top: -3px;
+    line-height: 1;
 }
 .nwcompat-gamepad .fps-indicator {
     position: absolute; top: 12px; left: 12px;
