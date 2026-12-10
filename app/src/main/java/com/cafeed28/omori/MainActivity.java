@@ -55,11 +55,16 @@ public class MainActivity extends AppCompatActivity {
                 .commit();
 
         fragment.setOnPreferencesUpdateListener((preferences) -> {
-            playButton.setEnabled(fragment.canPlay(this, preferences));
+            // Keep PLAY interactive and explain setup requirements on tap.
+            playButton.setEnabled(true);
         });
 
-        playButton.setEnabled(fragment.canPlay(this, PreferenceManager.getDefaultSharedPreferences(this)));
+        playButton.setEnabled(true);
         playButton.setOnClickListener(v -> {
+            if (!fragment.canPlay(this, PreferenceManager.getDefaultSharedPreferences(this))) {
+                fragment.showPlayRequirements();
+                return;
+            }
             playButton.setEnabled(false);
             new Thread(() -> {
                 String backupError = null;
