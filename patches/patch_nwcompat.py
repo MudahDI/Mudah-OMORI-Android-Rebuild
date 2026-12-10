@@ -25,6 +25,12 @@ replace_once(
 )
 
 replace_once(
+    "nwcompat.js",
+    "    nwcompat.savedData.gamepad = file.gamepad || {};",
+    "    nwcompat.savedData.gamepad = file.gamepad || {};\n    nwcompat.savedData.visual = file.visual || {};",
+)
+
+replace_once(
     "patches/common/gamepad.js",
     '        const { layouts, VirtualGamepad, Draggable, Pad, Button } = require("virtual-gamepad");',
     """        const { layouts, VirtualGamepad, Draggable, Pad, Button } = require("virtual-gamepad");
@@ -266,7 +272,6 @@ replace_once(
             if (Graphics._canvas) {
                 Graphics._canvas.style.filter = "saturate(" + settings.saturation + "%) contrast(" + settings.contrast + "%) brightness(" + settings.brightness + "%)";
             }
-            nwcompat.saveData();
         };
 
         Input._editVisualEnhancement = function () {
@@ -296,6 +301,7 @@ replace_once(
                     updateHeading();
                     applyVisualSettings(current);
                 });
+                slider.addEventListener("change", () => nwcompat.saveData());
                 group.append(heading, slider);
                 panel.appendChild(group);
             };
@@ -313,6 +319,7 @@ replace_once(
                 current.smoothing = !current.smoothing;
                 updateSmoothing();
                 applyVisualSettings(current);
+                nwcompat.saveData();
             });
             panel.appendChild(smoothing);
 
@@ -324,13 +331,14 @@ replace_once(
             reset.addEventListener("click", () => {
                 Object.assign(current, visualDefaults);
                 applyVisualSettings(current);
+                nwcompat.saveData();
                 panel.remove();
                 Input._editVisualEnhancement();
             });
             const close = document.createElement("button");
             close.className = "visual-editor-button visual-editor-close";
             close.textContent = "CLOSE";
-            close.addEventListener("click", () => panel.remove());
+            close.addEventListener("click", () => { nwcompat.saveData(); panel.remove(); });
             actions.append(reset, close);
             panel.appendChild(actions);
             gamepadRoot.appendChild(panel);
