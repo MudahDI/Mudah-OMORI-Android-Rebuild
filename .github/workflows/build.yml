@@ -24,6 +24,9 @@ jobs:
           repository: fifomori/nwcompat
           path: nwcompat
 
+      - name: Apply Android rendering and touch control enhancements
+        run: git -C nwcompat apply android/patches/nwcompat-enhancements.patch
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
