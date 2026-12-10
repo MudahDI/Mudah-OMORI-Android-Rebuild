@@ -124,9 +124,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (directoryPreference == null || oneLoaderPreference == null || logsPreference == null
                 || logsClearPreference == null || modManagerPreference == null || saveManagerPreference == null) return;
 
+        // SAF folder selection does not require broad all-files access.
         directoryPreference.setOnPreferenceClickListener(preference -> {
-            if (checkPermissions(mActivity)) mOpenDocumentTree.launch(null);
-            else requestPermissions();
+            mOpenDocumentTree.launch(null);
             return true;
         });
         logsPreference.setOnPreferenceClickListener(preference -> {
@@ -134,11 +134,11 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             return true;
         });
         modManagerPreference.setOnPreferenceClickListener(preference -> {
-            showInstalledMods();
+            if (ensureGameAccess(false)) showInstalledMods();
             return true;
         });
         saveManagerPreference.setOnPreferenceClickListener(preference -> {
-            showSaveManager();
+            if (ensureGameAccess(false)) showSaveManager();
             return true;
         });
         logsClearPreference.setOnPreferenceClickListener(preference -> {
@@ -148,7 +148,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             return true;
         });
         oneLoaderPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-            if ((boolean) newValue && !isOneLoaderInstalled()) {
+            if (!(boolean) newValue) return true;
+            if (!ensureGameAccess(true)) return false;
+            if (!isOneLoaderInstalled()) {
                 mOneLoaderDialog.show();
                 return false;
             }
@@ -171,14 +173,25 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
         directoryPreference.setSummary(String.format("Current: %s", preferences.getString(PREFERENCE_DIRECTORY, "not set")));
         String gameDirectory = preferences.getString(PREFERENCE_DIRECTORY, null);
-        modManagerPreference.setEnabled(gameDirectory != null && !gameDirectory.isEmpty() && checkPermissions(mActivity));
-        saveManagerPreference.setEnabled(gameDirectory != null && !gameDirectory.isEmpty() && checkPermissions(mActivity));
+        boolean hasDirectory = gameDirectory != null && !gameDirectory.isEmpty();
+        boolean hasAccess = checkPermissions(mActivity);
+        // Keep feature rows tappable: explain missing prerequisites when selected.
+        modManagerPreference.setEnabled(true);
+        saveManagerPreference.setEnabled(true);
+        modManagerPreference.setSummary(!hasDirectory ? "Tap to choose the game folder" :
+                (!hasAccess ? "Tap to grant file access" : "Review mod folders detected by OneLoader"));
+        saveManagerPreference.setSummary(!hasDirectory ? "Tap to choose the game folder" :
+                (!hasAccess ? "Tap to grant file access" : "Create, review, and restore save backups"));
         if (refreshRatePreference != null) {
             String rate = preferences.getString(PREFERENCE_REFRESH_RATE, "60");
             int index = refreshRatePreference.findIndexOfValue(rate);
             if (index >= 0) refreshRatePreference.setSummary(refreshRatePreference.getEntries()[index]);
         }
-        oneLoaderPreference.setEnabled(canPlay(mActivity, mPreferences));
+        oneLoaderPreference.setEnabled(true);
+        if (!hasDirectory) oneLoaderPreference.setSummary("Tap to enable after choosing the game folder");
+        else if (!hasAccess) oneLoaderPreference.setSummary("Tap to grant file access before enabling");
+        else if (mPreferences.getString(PREFERENCE_KEY, "").isEmpty()) oneLoaderPreference.setSummary("Tap to enter the decryption key");
+        else oneLoaderPreference.setSummary("Load compatible game mods at startup");
 
         boolean filesPermission = checkPermissions(mActivity);
         if (!logsPreference.isEnabled() && filesPermission) {
@@ -189,6 +202,46 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         logsClearPreference.setEnabled(filesPermission);
     }
 
+
+
+    private boolean ensureGameAccess(boolean requireKey) {
+        String directory = mPreferences.getString(PREFERENCE_DIRECTORY, null);
+        if (directory == null || directory.trim().isEmpty()) {
+            new AlertDialog.Builder(requireContext())
+                    .setTitle("Game folder required")
+                    .setMessage("Choose the folder containing the game's index.html file first.")
+                    .setPositiveButton("Choose folder", (dialog, which) -> mOpenDocumentTree.launch(null))
+                    .setNegativeButton("Cancel", null)
+                    .show();
+            return false;
+        }
+        if (!checkPermissions(requireContext())) {
+            new AlertDialog.Builder(requireContext())
+                    .setTitle("File access required")
+                    .setMessage("Allow OMORI Android to access game files before using this feature.")
+                    .setPositiveButton("Grant access", (dialog, which) -> requestPermissions())
+                    .setNegativeButton("Cancel", null)
+                    .show();
+            return false;
+        }
+        if (requireKey && mPreferences.getString(PREFERENCE_KEY, "").trim().isEmpty()) {
+            new AlertDialog.Builder(requireContext())
+                    .setTitle("Decryption key required")
+                    .setMessage("Enter the game's decryption key before enabling OneLoader or starting the game.")
+                    .setPositiveButton("Enter key", (dialog, which) -> {
+                        Preference keyPreference = findPreference(PREFERENCE_KEY);
+                        if (keyPreference != null) keyPreference.performClick();
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+            return false;
+        }
+        return true;
+    }
+
+    public void showPlayRequirements() {
+        ensureGameAccess(true);
+    }
 
     private void showSaveManager() {
         new AlertDialog.Builder(requireContext())
@@ -324,9 +377,12 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     }
 
     public boolean canPlay(Context context, SharedPreferences preferences) {
-        String directory = preferences.getString(PREFERENCE_DIRECTORY, null);
-        String key = preferences.getString(PREFERENCE_KEY, null);
-        return directory != null && !directory.isEmpty() && key != null && !key.isEmpty() && checkPermissions(context);
+        String directory = preferences.getString(context.getString(R.string.preference_directory), null);
+        String key = preferences.getString(context.getString(R.string.preference_key), null);
+        return directory != null && !directory.isEmpty() && key != null && !key.trim().isEmpty()
+                && (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    ? Environment.isExternalStorageManager()
+                    : context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED);
     }
 
     private boolean isOneLoaderInstalled() {
