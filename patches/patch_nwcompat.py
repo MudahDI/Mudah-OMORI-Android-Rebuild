@@ -20,6 +20,28 @@ replace_once(
 
 replace_once(
     "patches/common/gamepad.js",
+    '        const { layouts, VirtualGamepad, Draggable, Pad, Button } = require("virtual-gamepad");',
+    """        const { layouts, VirtualGamepad, Draggable, Pad, Button } = require("virtual-gamepad");
+
+        // Snap after virtual-gamepad commits its final drag delta.
+        const originalDraggablePointerEnd = Draggable.prototype._onPointerEnd;
+        Draggable.prototype._onPointerEnd = function (event) {
+            originalDraggablePointerEnd.call(this, event);
+            if (!Draggable.inEditMode || !window.nwcompatGridSnapEnabled) return;
+            const rect = this.el.getBoundingClientRect();
+            const step = 32;
+            const left = Math.max(0, Math.round(rect.left / step) * step);
+            const top = Math.max(0, Math.round(rect.top / step) * step);
+            const anchor = this.options.anchor;
+            this.options.inset.x = anchor.x === "right" ? Math.max(0, window.innerWidth - left - rect.width) : left;
+            this.options.inset.y = anchor.y === "bottom" ? Math.max(0, window.innerHeight - top - rect.height) : top;
+            this.el.style[anchor.x] = this.options.inset.x + "px";
+            this.el.style[anchor.y] = this.options.inset.y + "px";
+        };""",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
     "        const initialButtonSize = nwcompat.savedData.gamepad.buttonSize || 56;",
     "        const initialButtonSize = nwcompat.savedData.gamepad.buttonSize || 60;",
 )
@@ -190,37 +212,12 @@ replace_once(
         });""",
     """        gridButton.addEventListener("click", () => {
             gridEnabled = !gridEnabled;
+            window.nwcompatGridSnapEnabled = gridEnabled;
             gamepadRoot.classList.toggle("show-grid", gridEnabled);
             gridButton.textContent = gridEnabled ? "GRID: ON · SNAP" : "GRID: OFF";
         });
 
-        // Snap the dragged wrapper's screen-space position to the visible grid.
-        document.addEventListener("pointerup", () => {
-            if (!gridEnabled || !Draggable.inEditMode) return;
-            const activeDraggables = Draggable.draggables.filter((item) =>
-                item._prevClientX !== null && item._prevClientY !== null
-            );
-            if (!activeDraggables.length) return;
-            requestAnimationFrame(() => {
-                for (const draggable of activeDraggables) {
-                    const rect = draggable.el.getBoundingClientRect();
-                    const step = 32;
-                    const snappedLeft = Math.max(0, Math.round(rect.left / step) * step);
-                    const snappedTop = Math.max(0, Math.round(rect.top / step) * step);
-                    const anchor = draggable.options.anchor;
-                    draggable.options.inset.x = anchor.x === "right"
-                        ? Math.max(0, window.innerWidth - snappedLeft - rect.width)
-                        : snappedLeft;
-                    draggable.options.inset.y = anchor.y === "bottom"
-                        ? Math.max(0, window.innerHeight - snappedTop - rect.height)
-                        : snappedTop;
-                    draggable.el.style[anchor.x] = draggable.options.inset.x + "px";
-                    draggable.el.style[anchor.y] = draggable.options.inset.y + "px";
-                    draggable._prevClientX = null;
-                    draggable._prevClientY = null;
-                }
-            });
-        }, true);""",
+""",
 )
 
 replace_once(
@@ -284,8 +281,10 @@ replace_once(
 
         Input._editVisualEnhancement = function () {
             const current = getVisualSettings();
+            const overlay = document.createElement("div");
+            overlay.className = "nwcompat-visual-overlay";
             const panel = document.createElement("div");
-            panel.className = "visual-editor";
+            panel.className = "nwcompat-visual-editor";
             const title = document.createElement("div");
             title.className = "visual-editor-title";
             title.textContent = "VISUAL ENHANCEMENT";
@@ -340,18 +339,20 @@ replace_once(
                 Object.assign(current, visualDefaults);
                 applyVisualSettings(current);
                 nwcompat.saveData();
-                panel.remove();
+                overlay.remove();
                 Input._editVisualEnhancement();
             });
             const close = document.createElement("button");
             close.className = "visual-editor-button visual-editor-close";
             close.textContent = "CLOSE";
-            close.addEventListener("click", () => { nwcompat.saveData(); panel.remove(); });
+            close.addEventListener("click", () => { nwcompat.saveData(); overlay.remove(); });
             actions.append(reset, close);
             panel.appendChild(actions);
-            gamepadRoot.appendChild(panel);
+            overlay.appendChild(panel);
+            document.body.appendChild(overlay);
         };
 
+        window.NWCompatOpenVisualEnhancement = Input._editVisualEnhancement;
         applyVisualSettings(getVisualSettings());""",
 )
 
@@ -626,3 +627,5 @@ retro_css = """
 """
 css.write_text(css.read_text(encoding="utf-8") + retro_css, encoding="utf-8")
 print("NWCompat Android patch applied with source validation.")
+
+css.write_text(css.read_text(encoding="utf-8") + "/* Build 38 editor interaction overrides */\n.nwcompat-gamepad.edit { background: rgba(14,17,23,.20) !important; }\n.nwcompat-gamepad .editor {\n position:absolute !important; left:50% !important; top:50% !important;\n transform:translate(-50%,-50%) !important; width:min(360px,calc(100vw - 32px)) !important;\n height:auto !important; max-height:86vh !important; overflow-y:auto !important;\n box-sizing:border-box !important; padding:18px !important; gap:12px !important;\n border:1px solid rgba(169,190,219,.55) !important; border-radius:18px !important;\n background:rgba(32,35,43,.78) !important; backdrop-filter:blur(9px);\n -webkit-backdrop-filter:blur(9px); box-shadow:0 12px 40px rgba(0,0,0,.32) !important;\n pointer-events:auto !important; z-index:2147483000 !important;\n}\n.nwcompat-gamepad.edit .editor,.nwcompat-gamepad.edit .editor * { visibility:visible !important; }\n.nwcompat-gamepad .editor button,.nwcompat-gamepad .editor input { pointer-events:auto !important; }\n.nwcompat-visual-overlay {\n position:fixed !important; inset:0 !important; z-index:2147483647 !important;\n display:flex !important; align-items:center !important; justify-content:center !important;\n padding:16px !important; box-sizing:border-box !important;\n background:rgba(14,17,23,.28) !important; pointer-events:auto !important;\n}\n.nwcompat-visual-editor {\n position:relative !important; width:min(390px,100%) !important; max-height:88vh !important;\n overflow-y:auto !important; display:flex !important; flex-direction:column !important;\n gap:13px !important; box-sizing:border-box !important; padding:20px !important;\n border:1px solid rgba(169,190,219,.6) !important; border-radius:18px !important;\n background:rgba(32,35,43,.94) !important; color:#F4F0E8 !important;\n box-shadow:0 16px 48px rgba(0,0,0,.5) !important; font-family:sans-serif !important;\n pointer-events:auto !important;\n}\n.nwcompat-visual-editor * { pointer-events:auto !important; }\n.nwcompat-visual-editor .visual-editor-title { color:#F4F0E8; font-size:14px; font-weight:800; letter-spacing:.12em; }\n.nwcompat-visual-editor .visual-editor-group { display:flex; flex-direction:column; gap:6px; }\n.nwcompat-visual-editor .visual-editor-label { color:#A8C9B5; font-size:11px; font-weight:700; letter-spacing:.07em; }\n.nwcompat-visual-editor input[type=range] { width:100%; accent-color:#D95C59; }\n.nwcompat-visual-editor .visual-editor-button { min-height:40px; padding:9px 12px; border:1px solid #A9BEDB; border-radius:9px; background:rgba(169,190,219,.12); color:#F4F0E8; font-size:11px; font-weight:800; letter-spacing:.06em; }\n.nwcompat-visual-editor .visual-editor-actions { display:flex; gap:8px; }\n.nwcompat-visual-editor .visual-editor-actions button { flex:1; }\n.nwcompat-visual-editor .visual-editor-close { border-color:#D95C59; background:#D95C59; }\n", encoding="utf-8")
