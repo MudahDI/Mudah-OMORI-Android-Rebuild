@@ -17,10 +17,13 @@ public class GameActivity extends Activity {
     private OmoWebView mWebView;
     private Dialog mMenuDialog;
     private Dialog mQuitDialog;
+    private long mSessionStartedAt;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        mSessionStartedAt = System.currentTimeMillis();
+        AchievementManager.sessionStarted(this);
         GameCompatibility.configureWindow(this);
         setContentView(R.layout.activity_game);
 
@@ -30,7 +33,7 @@ public class GameActivity extends Activity {
         // Draw edge-to-edge into short-edge display cutouts; do not reserve a black margin.
         mWebView.start();
 
-        final CharSequence[] menuItems = new CharSequence[] {"Toggle FPS counter", "Toggle touch input", "Edit controls", "Visual Enhancement", "Quit game"};
+        final CharSequence[] menuItems = new CharSequence[] {"Toggle FPS counter", "Toggle touch input", "Edit controls", "Visual Enhancement", "Take Screenshot", "Quit game"};
 
         mMenuDialog = new AlertDialog.Builder(this)
                 .setTitle("Menu")
@@ -48,7 +51,11 @@ public class GameActivity extends Activity {
                         case 3: // Visual Enhancement
                             mWebView.eval("if (typeof window.NWCompatOpenVisualEnhancement === 'function') { window.NWCompatOpenVisualEnhancement(); } else { console.error('NWCompat Visual Enhancement is not initialized'); }");
                             break;
-                        case 4: // Quit game
+                        case 4: // Take screenshot
+                            d.dismiss();
+                            new android.os.Handler(getMainLooper()).postDelayed(() -> ScreenshotManager.capture(this), 350);
+                            return;
+                        case 5: // Quit game
                             mQuitDialog.show();
                             break;
                     }
@@ -82,6 +89,10 @@ public class GameActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (mSessionStartedAt != 0L) {
+            AchievementManager.sessionEnded(this, System.currentTimeMillis() - mSessionStartedAt);
+            mSessionStartedAt = 0L;
+        }
         if (mWebView != null) {
             try {
                 ViewGroup contentView = (ViewGroup) mWebView.getParent();
