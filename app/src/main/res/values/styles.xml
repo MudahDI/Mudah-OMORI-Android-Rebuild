@@ -24,5 +24,7 @@
         <item name="android:windowBackground">#17191F</item>
         <item name="android:textColorPrimary">#F4F0E8</item>
         <item name="android:textColorSecondary">#C4C7CF</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowFullscreen">true</item>
     </style>
 </resources>
