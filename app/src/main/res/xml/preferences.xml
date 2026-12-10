@@ -15,7 +15,6 @@
             app:useSimpleSummaryProvider="true" />
         <SwitchPreference
             android:defaultValue="false"
-            android:dependency="@string/preference_directory"
             android:key="@string/preference_oneloader"
             android:title="Enable OneLoader"
             android:summary="Load compatible game mods at startup" />
