@@ -3,6 +3,7 @@
     <style name="Theme.OmoriLauncher" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="colorAccent">#D95C59</item>
         <item name="colorControlNormal">#777A82</item>
+        <item name="colorButtonNormal">#E8A6A6</item>
         <item name="colorControlActivated">#D95C59</item>
         <item name="android:colorAccent">#D95C59</item>
         <item name="android:colorBackground">#F2EFE6</item>
