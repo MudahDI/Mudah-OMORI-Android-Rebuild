@@ -93,9 +93,12 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         });
 
         mRequestPermission = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
-            if (!granted) Toast.makeText(mActivity, "Storage permission is required", Toast.LENGTH_LONG).show();
-            Toast.makeText(mActivity, "Restart app now", Toast.LENGTH_LONG).show();
-            mActivity.finishAndRemoveTask();
+            if (!granted) {
+                Toast.makeText(mActivity, "Storage permission is required", Toast.LENGTH_LONG).show();
+            } else {
+                Toast.makeText(mActivity, "Storage access granted", Toast.LENGTH_SHORT).show();
+            }
+            updatePreferences(mPreferences);
         });
 
         mOneLoaderDialog = new AlertDialog.Builder(context)
@@ -147,15 +150,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             mActivity.finishAndRemoveTask();
             return true;
         });
-        oneLoaderPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-            if (!(boolean) newValue) return true;
-            if (!ensureGameAccess(true)) return false;
-            if (!isOneLoaderInstalled()) {
-                mOneLoaderDialog.show();
-                return false;
-            }
-            return true;
-        });
+        // Enabling OneLoader only stores the user's preference.
+        // File access and decryption prerequisites are checked when PLAY is pressed.
+        oneLoaderPreference.setOnPreferenceChangeListener((preference, newValue) -> true);
         updatePreferences(mPreferences);
     }
 
@@ -194,10 +191,6 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         else oneLoaderPreference.setSummary("Load compatible game mods at startup");
 
         boolean filesPermission = checkPermissions(mActivity);
-        if (!logsPreference.isEnabled() && filesPermission) {
-            Toast.makeText(mActivity, "Restart app now", Toast.LENGTH_LONG).show();
-            mActivity.finishAndRemoveTask();
-        }
         logsPreference.setEnabled(filesPermission);
         logsClearPreference.setEnabled(filesPermission);
     }
