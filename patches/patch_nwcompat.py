@@ -84,13 +84,13 @@ replace_once(
 replace_once(
     "patches/common/gamepad.js",
     "        const initialButtonSize = nwcompat.savedData.gamepad.buttonSize || 60;",
-    "        const initialButtonSize = nwcompat.savedData.gamepad.buttonSize || 60;\\n        const initialOpacity = nwcompat.savedData.gamepad.opacity ?? 0.82;",
+    "        const initialButtonSize = nwcompat.savedData.gamepad.buttonSize || 60;\n        const initialOpacity = nwcompat.savedData.gamepad.opacity ?? 0.82;",
 )
 
 replace_once(
     "patches/common/gamepad.js",
     '        gamepadRoot.style.setProperty("--nwcompat-gamepad-button-size", `${initialButtonSize}px`);',
-    '        gamepadRoot.style.setProperty("--nwcompat-gamepad-button-size", `${initialButtonSize}px`);\\n        gamepadRoot.style.setProperty("--retro-opacity", initialOpacity);',
+    '        gamepadRoot.style.setProperty("--nwcompat-gamepad-button-size", `${initialButtonSize}px`);\n        gamepadRoot.style.setProperty("--retro-opacity", initialOpacity);',
 )
 
 replace_once(
@@ -121,7 +121,7 @@ replace_once(
 replace_once(
     "patches/common/gamepad.js",
     "            nwcompat.savedData.gamepad.buttonSize = parseInt(sizeSlider.value, 10);",
-    "            nwcompat.savedData.gamepad.buttonSize = parseInt(sizeSlider.value, 10);\\n            nwcompat.savedData.gamepad.opacity = Number(opacitySlider.value);",
+    "            nwcompat.savedData.gamepad.buttonSize = parseInt(sizeSlider.value, 10);\n            nwcompat.savedData.gamepad.opacity = Number(opacitySlider.value);",
 )
 
 
