@@ -20,7 +20,7 @@
             android:summary="Load compatible game mods at startup" />
     </PreferenceCategory>
 
-    <PreferenceCategory android:title="CONTROLS & DISPLAY">
+    <PreferenceCategory android:title="CONTROLS &amp; DISPLAY">
         <ListPreference
             android:defaultValue="60"
             android:entries="@array/refresh_rate_entries"
