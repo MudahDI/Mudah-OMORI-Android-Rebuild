@@ -116,4 +116,9 @@ public final class OmoriAchievementCatalog {
     private OmoriAchievementCatalog() {}
     public static List<Item> all() { return ITEMS; }
     public static int size() { return ITEMS.size(); }
+    public static Item find(String id) {
+        if (id == null) return null;
+        for (Item item : ITEMS) if (item.id.equals(id)) return item;
+        return null;
+    }
 }
