@@ -898,8 +898,13 @@ replace_once(
 
 replace_once(
     "patches/common/gamepad.js",
-    "        setGridEnabled(false);",
-    """        let gridSize = initialGridSize;
+    """            gridButton.textContent = gridEnabled ? "GRID: ON · SNAP" : "GRID: OFF";
+        };
+        setGridEnabled(false);
+        gridButton.addEventListener("click", () => setGridEnabled(!gridEnabled));""",
+    """            gridButton.textContent = gridEnabled ? "GRID: ON · SNAP" : "GRID: OFF";
+        };
+        let gridSize = initialGridSize;
         window.nwcompatGridSize = gridSize;
         const gridSizeLabel = document.createElement("div");
         gridSizeLabel.className = "editor-label";
@@ -923,7 +928,8 @@ replace_once(
             nwcompat.saveData();
         });
         gamepadEditor.appendChild(gridSizeSlider);
-        setGridEnabled(false);""",
+        setGridEnabled(false);
+        gridButton.addEventListener("click", () => setGridEnabled(!gridEnabled));""",
 )
 
 replace_once(
