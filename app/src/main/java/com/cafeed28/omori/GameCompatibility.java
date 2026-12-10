@@ -2,6 +2,7 @@ package com.cafeed28.omori;
 
 import android.app.Activity;
 import android.os.Build;
+import android.view.Display;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.WebView;
@@ -14,7 +15,7 @@ import androidx.core.view.WindowInsetsControllerCompat;
 public final class GameCompatibility {
     private GameCompatibility() {}
 
-    public static void configureWindow(Activity activity) {
+    public static void configureWindow(Activity activity, String refreshRatePreference) {
         Window window = activity.getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, false);
 
@@ -25,7 +26,57 @@ public final class GameCompatibility {
             window.setAttributes(attributes);
         }
 
+        applyPreferredRefreshRate(activity, refreshRatePreference);
         hideSystemBars(activity);
+    }
+
+    /**
+     * Requests a display mode matching the selected refresh rate without changing
+     * the panel resolution. This is a display preference, not a game FPS limiter.
+     */
+    private static void applyPreferredRefreshRate(Activity activity, String preference) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+
+        int targetRate;
+        try {
+            targetRate = Integer.parseInt(preference);
+        } catch (Exception ignored) {
+            targetRate = 0;
+        }
+
+        Window window = activity.getWindow();
+        WindowManager.LayoutParams attributes = window.getAttributes();
+        if (targetRate <= 0) {
+            attributes.preferredDisplayModeId = 0;
+            window.setAttributes(attributes);
+            return;
+        }
+
+        Display display = window.getWindowManager().getDefaultDisplay();
+        Display.Mode currentMode = display.getMode();
+        Display.Mode bestMode = null;
+        float bestDifference = Float.MAX_VALUE;
+
+        for (Display.Mode mode : display.getSupportedModes()) {
+            if (mode.getPhysicalWidth() != currentMode.getPhysicalWidth()
+                    || mode.getPhysicalHeight() != currentMode.getPhysicalHeight()) {
+                continue;
+            }
+            float difference = Math.abs(mode.getRefreshRate() - targetRate);
+            if (difference < bestDifference) {
+                bestDifference = difference;
+                bestMode = mode;
+            }
+        }
+
+        // Do not silently select a very different refresh rate if the requested
+        // mode is unavailable on this display.
+        if (bestMode != null && bestDifference <= 2.0f) {
+            attributes.preferredDisplayModeId = bestMode.getModeId();
+        } else {
+            attributes.preferredDisplayModeId = 0;
+        }
+        window.setAttributes(attributes);
     }
 
     public static void hideSystemBars(Activity activity) {
