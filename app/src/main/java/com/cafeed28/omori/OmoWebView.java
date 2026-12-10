@@ -32,9 +32,7 @@ public class OmoWebView extends WebView {
     }
 
     private OnCloseWindowListener mOnCloseWindowListener;
-
     private final AssetManager mAssets;
-
     private final String mDataDirectory;
     private final String mGameDirectory;
     private final String mKey;
@@ -44,14 +42,8 @@ public class OmoWebView extends WebView {
         mOnCloseWindowListener = l;
     }
 
-    public OmoWebView(Context context) {
-        this(context, null);
-    }
-
-    public OmoWebView(Context context, @Nullable AttributeSet attrs) {
-        this(context, attrs, 0);
-    }
-
+    public OmoWebView(Context context) { this(context, null); }
+    public OmoWebView(Context context, @Nullable AttributeSet attrs) { this(context, attrs, 0); }
     public OmoWebView(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
         this(context, attrs, defStyleAttr, 0);
     }
@@ -70,17 +62,13 @@ public class OmoWebView extends WebView {
         mOneLoader = preferences.getBoolean(context.getString(R.string.preference_oneloader), false);
 
         addJavascriptInterface(new NwCompat(this, mDataDirectory, mGameDirectory, mKey), NwCompat.INTERFACE);
-
         setWebViewClient(new ViewClient());
         setWebChromeClient(new ChromeClient());
-
         setLayerType(View.LAYER_TYPE_HARDWARE, null);
         setKeepScreenOn(true);
-
         setOverScrollMode(OVER_SCROLL_NEVER);
 
         WebSettings settings = getSettings();
-
         settings.setJavaScriptEnabled(true);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         settings.setLoadsImagesAutomatically(true);
@@ -89,7 +77,9 @@ public class OmoWebView extends WebView {
         if (context instanceof Activity) {
             Activity activity = (Activity) context;
             Window window = activity.getWindow();
-            setFrameRate(window, 60);
+            int refreshRate = Integer.parseInt(preferences.getString(
+                    context.getString(R.string.preference_refresh_rate), "60"));
+            if (refreshRate > 0) setFrameRate(window, refreshRate);
         } else {
             Debug.i().log(Log.ERROR, "failed to set frame rate, isAttachedToWindow() == false, how?");
             Toast.makeText(getContext(), "Failed to set frame rate, view logs for details", Toast.LENGTH_LONG).show();
@@ -97,47 +87,33 @@ public class OmoWebView extends WebView {
     }
 
     public void start() {
-        var url = new Uri.Builder()
-                .scheme("http")
-                .authority("game")
-                .appendPath("index.html")
-                .build()
-                .toString();
-
+        var url = new Uri.Builder().scheme("http").authority("game").appendPath("index.html").build().toString();
         loadUrl(url);
     }
 
     private void setFrameRate(Window window, int frameRate) {
         Display display = window.getWindowManager().getDefaultDisplay();
-        if (Math.floor(display.getRefreshRate()) == frameRate) {
-            return;
-        }
+        if (Math.floor(display.getRefreshRate()) == frameRate) return;
 
         Display.Mode currentMode = display.getMode();
         Debug.i().log(Log.INFO, "current mode: %s", currentMode);
-
         Display.Mode targetMode = null;
         for (Display.Mode mode : display.getSupportedModes()) {
             Debug.i().log(Log.INFO, "mode: %s", mode.toString());
-
             boolean sameResolutionMode = currentMode.getPhysicalWidth() == mode.getPhysicalWidth()
                     && currentMode.getPhysicalHeight() == mode.getPhysicalHeight();
             if (sameResolutionMode && Math.floor(mode.getRefreshRate()) == frameRate) {
-                if (targetMode != null) { // should never happen probably
-                    Debug.i().log(Log.WARN, "targetMode != null, but found another suitable mode");
-                    Debug.i().log(Log.WARN, "targetMode: %s", targetMode.toString());
-                    Debug.i().log(Log.WARN, "mode: %s", mode.toString());
-                    Toast.makeText(getContext(), "Found multiple suitable display modes, view logs for details", Toast.LENGTH_LONG).show();
-                }
                 targetMode = mode;
+                break;
             }
         }
-
         if (targetMode != null) {
             Debug.i().log(Log.INFO, "targetMode(%d): %s", targetMode.getModeId(), targetMode);
             var attributes = window.getAttributes();
             attributes.preferredRefreshRate = targetMode.getRefreshRate();
             window.setAttributes(attributes);
+        } else {
+            Debug.i().log(Log.WARN, "requested refresh rate %d Hz is not supported; using system default", frameRate);
         }
     }
 
@@ -146,7 +122,6 @@ public class OmoWebView extends WebView {
         evaluateJavascript(code, null);
     }
 
-    // not sure if it's actually needed but here just in case
     @Override
     protected void onFocusChanged(boolean focused, int direction, Rect previouslyFocusedRect) {
         if (!focused) requestFocus();
@@ -155,18 +130,15 @@ public class OmoWebView extends WebView {
 
     private class ViewClient extends WebViewClient {
         private final NwCompatPathHandler mPathHandler = new NwCompatPathHandler(mAssets, mGameDirectory);
-
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             var path = request.getUrl().getEncodedPath();
             if (path == null) return null;
             if (path.charAt(0) == '/') path = path.substring(1);
-
             if (path.contains("%")) {
                 var decodedPath = Uri.decode(path);
                 if (!decodedPath.contains("\0")) path = decodedPath;
             }
-
             return mPathHandler.handle(path, mOneLoader);
         }
     }
@@ -174,34 +146,23 @@ public class OmoWebView extends WebView {
     private class ChromeClient extends WebChromeClient {
         @Override
         public void onCloseWindow(WebView window) {
-            if (mOnCloseWindowListener != null) {
-                mOnCloseWindowListener.onCloseWindow();
-            }
+            if (mOnCloseWindowListener != null) mOnCloseWindowListener.onCloseWindow();
             super.onCloseWindow(window);
         }
-
         @Override
         public boolean onConsoleMessage(@NonNull ConsoleMessage consoleMessage) {
             var logLine = String.format("[CONSOLE]: %s", consoleMessage.message());
-
             if (BuildConfig.DEBUG) {
                 switch (consoleMessage.messageLevel()) {
-                    case ERROR: // error
+                    case ERROR:
                         Debug.i().log(Log.ERROR, "%s\n  from %s:%s", logLine, consoleMessage.sourceId(), consoleMessage.lineNumber());
                         break;
-                    case WARNING: // warn
-                        Debug.i().log(Log.WARN, logLine);
-                        break;
-                    case LOG: // info, log
-                        Debug.i().log(Log.INFO, logLine);
-                        break;
-                    case TIP: // debug
-                    case DEBUG: // ?
-                        Debug.i().log(Log.DEBUG, logLine);
-                        break;
+                    case WARNING: Debug.i().log(Log.WARN, logLine); break;
+                    case LOG: Debug.i().log(Log.INFO, logLine); break;
+                    case TIP:
+                    case DEBUG: Debug.i().log(Log.DEBUG, logLine); break;
                 }
             }
-
             return true;
         }
     }

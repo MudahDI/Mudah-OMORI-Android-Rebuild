@@ -19,12 +19,18 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
+import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceManager;
 
+import org.json.JSONObject;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.Arrays;
 
 public class SettingsFragment extends PreferenceFragmentCompat {
     public interface OnPreferencesUpdateListener {
@@ -32,21 +38,20 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     }
 
     private OnPreferencesUpdateListener mListener;
-
-    private final SharedPreferences.OnSharedPreferenceChangeListener prefListener = (preferences, key) -> {
-        updatePreferences(preferences);
-    };
+    private final SharedPreferences.OnSharedPreferenceChangeListener prefListener =
+            (preferences, key) -> updatePreferences(preferences);
 
     public static String PREFERENCE_DIRECTORY;
     public static String PREFERENCE_KEY;
     public static String PREFERENCE_ONELOADER;
     public static String PREFERENCE_LOGS;
     public static String PREFERENCE_LOGS_CLEAR;
+    public static String PREFERENCE_REFRESH_RATE;
+    public static String PREFERENCE_MOD_MANAGER;
 
     private SharedPreferences mPreferences;
     private ActivityResultLauncher<Uri> mOpenDocumentTree;
     private ActivityResultLauncher<String> mRequestPermission;
-
     private Dialog mOneLoaderDialog;
     private Activity mActivity;
 
@@ -64,33 +69,29 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         PREFERENCE_ONELOADER = getString(R.string.preference_oneloader);
         PREFERENCE_LOGS = getString(R.string.preference_logs);
         PREFERENCE_LOGS_CLEAR = getString(R.string.preference_logs_clear);
+        PREFERENCE_REFRESH_RATE = getString(R.string.preference_refresh_rate);
+        PREFERENCE_MOD_MANAGER = getString(R.string.preference_mod_manager);
 
         mPreferences = PreferenceManager.getDefaultSharedPreferences(context);
         mPreferences.registerOnSharedPreferenceChangeListener(prefListener);
 
         mOpenDocumentTree = registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), uri -> {
             if (uri == null) return;
-
             var uriPath = uri.getPath();
             if (uriPath == null) return;
-
             String[] pathSections = uriPath.split(":");
             Debug.i().log(Log.INFO, "selected directory: %s", uriPath);
             String directory = Environment.getExternalStorageDirectory().getPath() + "/" + pathSections[pathSections.length - 1];
-
             if (!Files.exists(Paths.get(directory, "index.html"))) {
                 Toast.makeText(context, "Selected directory is not a game directory (index.html not found)", Toast.LENGTH_LONG).show();
                 return;
             }
-
             mPreferences.edit().putString(PREFERENCE_DIRECTORY, directory).apply();
             updatePreferences(mPreferences);
         });
 
         mRequestPermission = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
-            if (!granted) {
-                Toast.makeText(mActivity, "Storage permission is required", Toast.LENGTH_LONG).show();
-            }
+            if (!granted) Toast.makeText(mActivity, "Storage permission is required", Toast.LENGTH_LONG).show();
             Toast.makeText(mActivity, "Restart app now", Toast.LENGTH_LONG).show();
             mActivity.finishAndRemoveTask();
         });
@@ -112,58 +113,62 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         setPreferencesFromResource(R.xml.preferences, rootKey);
-
-        // @todo: is there a way to do this better?
         Preference directoryPreference = findPreference(PREFERENCE_DIRECTORY);
         Preference oneLoaderPreference = findPreference(PREFERENCE_ONELOADER);
         Preference logsPreference = findPreference(PREFERENCE_LOGS);
         Preference logsClearPreference = findPreference(PREFERENCE_LOGS_CLEAR);
-        if (directoryPreference == null || oneLoaderPreference == null || logsPreference == null || logsClearPreference == null)
-            return;
+        Preference modManagerPreference = findPreference(PREFERENCE_MOD_MANAGER);
+        if (directoryPreference == null || oneLoaderPreference == null || logsPreference == null
+                || logsClearPreference == null || modManagerPreference == null) return;
 
         directoryPreference.setOnPreferenceClickListener(preference -> {
             if (checkPermissions(mActivity)) mOpenDocumentTree.launch(null);
             else requestPermissions();
             return true;
         });
-
         logsPreference.setOnPreferenceClickListener(preference -> {
             Debug.i().save(mActivity);
             return true;
         });
-
+        modManagerPreference.setOnPreferenceClickListener(preference -> {
+            showInstalledMods();
+            return true;
+        });
         logsClearPreference.setOnPreferenceClickListener(preference -> {
             Debug.i().clear(mActivity, true);
             Toast.makeText(mActivity, "Restart app now", Toast.LENGTH_LONG).show();
             mActivity.finishAndRemoveTask();
             return true;
         });
-
         oneLoaderPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-            if ((boolean) newValue) { // allow user to turn off even if oneloader isn't installed
-                if (!isOneLoaderInstalled()) {
-                    mOneLoaderDialog.show();
-                    return false;
-                }
+            if ((boolean) newValue && !isOneLoaderInstalled()) {
+                mOneLoaderDialog.show();
+                return false;
             }
-
             return true;
         });
-
         updatePreferences(mPreferences);
     }
 
     private void updatePreferences(SharedPreferences preferences) {
         if (mListener != null) mListener.onPreferencesUpdate(preferences);
-
         Preference directoryPreference = findPreference(PREFERENCE_DIRECTORY);
         Preference oneLoaderPreference = findPreference(PREFERENCE_ONELOADER);
         Preference logsPreference = findPreference(PREFERENCE_LOGS);
         Preference logsClearPreference = findPreference(PREFERENCE_LOGS_CLEAR);
-        if (directoryPreference == null || oneLoaderPreference == null || logsPreference == null || logsClearPreference == null)
-            return;
+        Preference modManagerPreference = findPreference(PREFERENCE_MOD_MANAGER);
+        ListPreference refreshRatePreference = findPreference(PREFERENCE_REFRESH_RATE);
+        if (directoryPreference == null || oneLoaderPreference == null || logsPreference == null
+                || logsClearPreference == null || modManagerPreference == null) return;
 
         directoryPreference.setSummary(String.format("Current: %s", preferences.getString(PREFERENCE_DIRECTORY, "not set")));
+        String gameDirectory = preferences.getString(PREFERENCE_DIRECTORY, null);
+        modManagerPreference.setEnabled(gameDirectory != null && !gameDirectory.isEmpty() && checkPermissions(mActivity));
+        if (refreshRatePreference != null) {
+            String rate = preferences.getString(PREFERENCE_REFRESH_RATE, "60");
+            int index = refreshRatePreference.findIndexOfValue(rate);
+            if (index >= 0) refreshRatePreference.setSummary(refreshRatePreference.getEntries()[index]);
+        }
         oneLoaderPreference.setEnabled(canPlay(mActivity, mPreferences));
 
         boolean filesPermission = checkPermissions(mActivity);
@@ -171,39 +176,70 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             Toast.makeText(mActivity, "Restart app now", Toast.LENGTH_LONG).show();
             mActivity.finishAndRemoveTask();
         }
-
         logsPreference.setEnabled(filesPermission);
         logsClearPreference.setEnabled(filesPermission);
+    }
+
+    private void showInstalledMods() {
+        String directory = mPreferences.getString(PREFERENCE_DIRECTORY, null);
+        if (directory == null || directory.isEmpty()) return;
+        File modsDirectory = new File(directory, "mods");
+        File[] entries = modsDirectory.listFiles();
+        StringBuilder report = new StringBuilder();
+        int count = 0;
+        if (entries != null) {
+            Arrays.sort(entries, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+            for (File entry : entries) {
+                if (!entry.isDirectory()) continue;
+                File metadata = new File(entry, "mod.json");
+                if (!metadata.isFile()) continue;
+                try {
+                    JSONObject json = new JSONObject(new String(Files.readAllBytes(metadata.toPath()), StandardCharsets.UTF_8));
+                    String name = json.optString("name", "");
+                    if (name.isEmpty()) name = json.optString("title", "");
+                    if (name.isEmpty()) name = json.optString("id", entry.getName());
+                    String version = json.optString("version", "");
+                    report.append("• ").append(name);
+                    if (!version.isEmpty()) report.append(" v").append(version);
+                    report.append("\n");
+                } catch (Exception e) {
+                    report.append("• ").append(entry.getName()).append(" (metadata unreadable)\n");
+                }
+                count++;
+            }
+        }
+        if (count == 0) report.append("No mod folders containing mod.json were detected.");
+        report.append("\nMods are loaded by OneLoader when the game starts. This screen is currently a read-only inventory; it does not rename or disable mod files.");
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Installed mods (" + count + ")")
+                .setMessage(report.toString())
+                .setPositiveButton("Close", null)
+                .show();
     }
 
     private void requestPermissions() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Toast.makeText(mActivity, "Allow all files access", Toast.LENGTH_LONG).show();
-            startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + BuildConfig.APPLICATION_ID)));
+            startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:" + BuildConfig.APPLICATION_ID)));
         } else {
             mRequestPermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE);
         }
     }
 
     private boolean checkPermissions(Context context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            return Environment.isExternalStorageManager();
-        } else {
-            return context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
-        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return Environment.isExternalStorageManager();
+        return context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
     }
 
     public boolean canPlay(Context context, SharedPreferences preferences) {
-        String directory = preferences.getString(SettingsFragment.PREFERENCE_DIRECTORY, null);
-        String key = preferences.getString(SettingsFragment.PREFERENCE_KEY, null);
-
-        return directory != null && !directory.isEmpty() &&
-                key != null && !key.isEmpty() &&
-                checkPermissions(context);
+        String directory = preferences.getString(PREFERENCE_DIRECTORY, null);
+        String key = preferences.getString(PREFERENCE_KEY, null);
+        return directory != null && !directory.isEmpty() && key != null && !key.isEmpty() && checkPermissions(context);
     }
 
     private boolean isOneLoaderInstalled() {
-        var directory = mPreferences.getString(PREFERENCE_DIRECTORY, null);
-        return Files.exists(Paths.get(directory, "modloader", "early_loader.js"));
+        String directory = mPreferences.getString(PREFERENCE_DIRECTORY, null);
+        return directory != null && Files.exists(Paths.get(directory, "modloader", "early_loader.js"));
     }
 }

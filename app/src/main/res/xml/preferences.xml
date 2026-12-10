@@ -1,21 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
-    <PreferenceCategory android:title="General">
+    <PreferenceCategory android:title="Game setup">
         <Preference
             android:key="@string/preference_directory"
-            android:title="Select installation directory" />
+            android:title="Game directory" />
         <EditTextPreference
             android:key="@string/preference_key"
             android:selectAllOnFocus="true"
             android:singleLine="true"
-            android:title="Enter decryption key" />
+            android:title="Decryption key" />
         <SwitchPreference
             android:defaultValue="false"
             android:dependency="@string/preference_directory"
             android:key="@string/preference_oneloader"
             android:title="Enable OneLoader" />
     </PreferenceCategory>
-    <PreferenceCategory android:title="Debug">
+
+    <PreferenceCategory android:title="Controls and display">
+        <ListPreference
+            android:defaultValue="60"
+            android:entries="@array/refresh_rate_entries"
+            android:entryValues="@array/refresh_rate_values"
+            android:key="@string/preference_refresh_rate"
+            android:title="Display refresh rate"
+            android:summary="60 Hz (stable)" />
+        <Preference
+            android:selectable="false"
+            android:summary="During gameplay, press Back and choose Edit controls to customize the touch layout."
+            android:title="Touch controls" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="Mod management">
+        <Preference
+            android:key="@string/preference_mod_manager"
+            android:title="Installed mods"
+            android:summary="View mods detected in the game's mods folder" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="Diagnostics">
         <Preference
             android:key="@string/preference_logs"
             android:title="Save debug logs" />
