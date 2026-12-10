@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#F2EFE6"
+    android:background="@color/app_background"
     android:paddingStart="16dp"
     android:paddingEnd="16dp">
 
@@ -22,7 +22,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="MOBILE EDITION"
-            android:textColor="#E8A6A6"
+            android:textColor="@color/app_accent"
             android:textSize="10sp"
             android:letterSpacing="0.14"
             android:textStyle="bold" />
@@ -32,7 +32,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="3dp"
             android:text="OMORI ANDROID"
-            android:textColor="#F4F0E8"
+            android:textColor="@color/app_header_text"
             android:textSize="23sp"
             android:textStyle="bold" />
 
@@ -41,7 +41,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="Game setup  •  Display  •  Collection"
-            android:textColor="#C8D7E8"
+            android:textColor="@color/app_header_muted"
             android:textSize="12sp" />
     </LinearLayout>
 
@@ -61,7 +61,7 @@
         android:layout_marginTop="4dp"
         android:layout_marginBottom="16dp"
         android:background="@drawable/bg_play_button"
-        android:elevation="2dp"
+        android:elevation="0dp"
         android:minHeight="56dp"
         android:text="PLAY"
         android:textAllCaps="false"

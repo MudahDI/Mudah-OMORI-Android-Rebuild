@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
+    <PreferenceCategory android:title="APPEARANCE">
+        <ListPreference
+            android:defaultValue="system"
+            android:entries="@array/appearance_mode_entries"
+            android:entryValues="@array/appearance_mode_values"
+            android:key="appearance_mode"
+            android:title="Visual theme"
+            android:summary="Choose White Space, Black Space, or follow the system" />
+    </PreferenceCategory>
+
     <PreferenceCategory android:title="GAME FILES">
         <Preference
             android:key="@string/preference_directory"
