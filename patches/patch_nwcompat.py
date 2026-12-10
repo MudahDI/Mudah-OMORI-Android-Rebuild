@@ -837,8 +837,8 @@ css.write_text(css.read_text(encoding="utf-8") + """
 """, encoding="utf-8")
 
 
-// Build 41: crisp grid, previous circular controls, and working opacity.
-css.write_text(css.read_text(encoding="utf-8") + `
+# Build 41: crisp grid, previous circular controls, and working opacity.
+css.write_text(css.read_text(encoding="utf-8") + """
 .nwcompat-gamepad.edit { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
 .nwcompat-grid-overlay {
   background-image:
@@ -874,4 +874,4 @@ css.write_text(css.read_text(encoding="utf-8") + `
   transform:scale(.94) !important; color:#20232B !important;
   background:#A8C9B5 !important; outline-color:#F4F0E8 !important;
 }
-`, encoding="utf-8")
+""", encoding="utf-8")
