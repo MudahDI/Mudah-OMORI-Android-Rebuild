@@ -111,7 +111,6 @@ public final class SaveManager {
 
         Files.move(temporary.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING);
         pruneBackups(context);
-        AchievementManager.unlock(context, "memory_keeper");
         return destination;
     }
 
