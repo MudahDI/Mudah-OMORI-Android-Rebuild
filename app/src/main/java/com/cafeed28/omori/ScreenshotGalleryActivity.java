@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ContentUris;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -31,49 +32,59 @@ public class ScreenshotGalleryActivity extends Activity {
 
     private int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
+    private boolean isDarkTheme() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(0xFFF2EFE6);
-        getWindow().setNavigationBarColor(0xFFF2EFE6);
-        getWindow().getDecorView().setSystemUiVisibility(0x00002000 | 0x00000010);
+        getWindow().setStatusBarColor(getColor(R.color.app_background));
+        getWindow().setNavigationBarColor(getColor(R.color.app_background));
+        getWindow().getDecorView().setSystemUiVisibility(isDarkTheme() ? 0
+                : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
 
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(16), dp(18), dp(16), dp(12));
-        page.setBackgroundColor(0xFFF2EFE6);
+        page.setBackgroundColor(getColor(R.color.app_background));
+
         TextView eyebrow = new TextView(this);
         eyebrow.setText("YOUR COLLECTION");
-        eyebrow.setTextColor(0xFFD95C59);
+        eyebrow.setTextColor(getColor(R.color.app_accent));
         eyebrow.setTextSize(11);
         eyebrow.setLetterSpacing(0.12f);
         eyebrow.setTypeface(null, 1);
         page.addView(eyebrow);
+
         TextView title = new TextView(this);
         title.setText("Screenshot Gallery");
-        title.setTextColor(0xFF20232B);
+        title.setTextColor(getColor(R.color.app_text_primary));
         title.setTextSize(26);
         title.setTypeface(null, 1);
         title.setPadding(0, dp(5), 0, dp(3));
         page.addView(title);
+
         TextView hint = new TextView(this);
-        hint.setText("Long-press an image to share or delete it.");
-        hint.setTextColor(0xFF666A73);
+        hint.setText("Tap to preview · Long-press to share or delete");
+        hint.setTextColor(getColor(R.color.app_text_secondary));
         hint.setTextSize(12);
         page.addView(hint);
 
         empty = new TextView(this);
         empty.setText("No screenshots yet. Take one from the in-game menu.");
-        empty.setTextColor(0xFF666A73);
+        empty.setTextColor(getColor(R.color.app_text_secondary));
         empty.setTextSize(14);
         empty.setGravity(17);
         page.addView(empty, new LinearLayout.LayoutParams(-1, 0, 1));
 
         grid = new GridView(this);
         grid.setNumColumns(2);
-        grid.setHorizontalSpacing(dp(8));
-        grid.setVerticalSpacing(dp(8));
+        grid.setHorizontalSpacing(dp(10));
+        grid.setVerticalSpacing(dp(10));
         grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+        grid.setSelector(android.R.color.transparent);
         page.addView(grid, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(page);
 
@@ -165,7 +176,8 @@ public class ScreenshotGalleryActivity extends Activity {
             ImageView image = convertView instanceof ImageView ? (ImageView) convertView : new ImageView(ScreenshotGalleryActivity.this);
             image.setLayoutParams(new GridView.LayoutParams(-1, dp(150)));
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            image.setBackgroundColor(0xFF20232B);
+            image.setBackgroundResource(R.drawable.bg_collection_card);
+            image.setPadding(dp(2), dp(2), dp(2), dp(2));
             Bitmap bitmap = thumbnail(images.get(position));
             image.setImageBitmap(bitmap);
             return image;
