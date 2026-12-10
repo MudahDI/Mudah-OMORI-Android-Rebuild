@@ -46,152 +46,6 @@ replace_once(
 
 replace_once(
     "patches/common/gamepad.js",
-    """        gridButton.addEventListener("click", () => {
-            gridEnabled = !gridEnabled;
-            gamepadRoot.classList.toggle("show-grid", gridEnabled);
-            gridButton.textContent = gridEnabled ? "GRID: ON" : "GRID: OFF";
-        });""",
-    """        gridButton.addEventListener("click", () => {
-            gridEnabled = !gridEnabled;
-            controlGridEnabled = gridEnabled;
-            gamepadRoot.classList.toggle("show-grid", gridEnabled);
-            gridButton.textContent = gridEnabled ? "GRID: ON · SNAP" : "GRID: OFF";
-        });""",
-)
-
-replace_once(
-    "patches/common/gamepad.js",
-    """            opacityLabel.textContent = "BUTTON OPACITY · 82%";
-            gridEnabled = false;
-            gamepadRoot.classList.remove("show-grid");
-            gridButton.textContent = "GRID: OFF";""",
-    """            opacityLabel.textContent = "BUTTON OPACITY · 82%";
-            gridEnabled = false;
-            controlGridEnabled = false;
-            gamepadRoot.classList.remove("show-grid");
-            gridButton.textContent = "GRID: OFF";""",
-)
-
-replace_once(
-    "patches/common/gamepad.js",
-    """            nwcompat.savedData.gamepad.opacity = Number(opacitySlider.value);
-            gridEnabled = false;
-            gamepadRoot.classList.remove("show-grid");
-            gridButton.textContent = "GRID: OFF";""",
-    """            nwcompat.savedData.gamepad.opacity = Number(opacitySlider.value);
-            gridEnabled = false;
-            controlGridEnabled = false;
-            gamepadRoot.classList.remove("show-grid");
-            gridButton.textContent = "GRID: OFF";""",
-)
-
-replace_once(
-    "patches/common/gamepad.js",
-    """        Input._editControls = function () {
-            Draggable.inEditMode = true;
-            gamepadRoot.classList.add("edit");
-        };""",
-    """        Input._editControls = function () {
-            Draggable.inEditMode = true;
-            gamepadRoot.classList.add("edit");
-        };
-
-        const visualDefaults = { resolutionScale: 1, smoothing: true, saturation: 100, contrast: 100, brightness: 100 };
-        const getVisualSettings = () => ({ ...visualDefaults, ...(nwcompat.savedData.visual || {}) });
-        const applyVisualSettings = (settings) => {
-            nwcompat.savedData.visual = { ...settings };
-            const scaleMode = settings.smoothing ? PIXI.SCALE_MODES.LINEAR : PIXI.SCALE_MODES.NEAREST;
-            PIXI.settings.SCALE_MODE = scaleMode;
-            Object.values(PIXI.utils.TextureCache).forEach((texture) => {
-                if (texture && texture.baseTexture) {
-                    texture.baseTexture.scaleMode = scaleMode;
-                    texture.baseTexture.update();
-                }
-            });
-            const renderer = Graphics._renderer;
-            if (renderer) {
-                const dpr = window.devicePixelRatio || 1;
-                renderer.resolution = Math.min(Math.max(dpr * settings.resolutionScale, 0.5), 2);
-                renderer.resize(Graphics.width, Graphics.height);
-            }
-            if (Graphics._canvas) {
-                Graphics._canvas.style.filter = "saturate(" + settings.saturation + "%) contrast(" + settings.contrast + "%) brightness(" + settings.brightness + "%)";
-            }
-            nwcompat.saveData();
-        };
-
-        Input._editVisualEnhancement = function () {
-            const current = getVisualSettings();
-            const panel = document.createElement("div");
-            panel.className = "visual-editor";
-            const title = document.createElement("div");
-            title.className = "visual-editor-title";
-            title.textContent = "VISUAL ENHANCEMENT";
-            panel.appendChild(title);
-
-            const addSlider = (label, key, min, max, step, suffix) => {
-                const group = document.createElement("label");
-                group.className = "visual-editor-group";
-                const heading = document.createElement("span");
-                heading.className = "visual-editor-label";
-                const updateHeading = () => heading.textContent = label + " · " + (key === "resolutionScale" ? Math.round(current[key] * 100) : current[key]) + suffix;
-                updateHeading();
-                const slider = document.createElement("input");
-                slider.type = "range";
-                slider.min = String(min);
-                slider.max = String(max);
-                slider.step = String(step);
-                slider.value = String(key === "resolutionScale" ? current[key] * 100 : current[key]);
-                slider.addEventListener("input", () => {
-                    current[key] = key === "resolutionScale" ? Number(slider.value) / 100 : Number(slider.value);
-                    updateHeading();
-                    applyVisualSettings(current);
-                });
-                group.append(heading, slider);
-                panel.appendChild(group);
-            };
-
-            addSlider("RENDER SCALE", "resolutionScale", 50, 100, 5, "%");
-            addSlider("SATURATION", "saturation", 70, 130, 5, "%");
-            addSlider("CONTRAST", "contrast", 80, 120, 5, "%");
-            addSlider("BRIGHTNESS", "brightness", 85, 115, 5, "%");
-
-            const smoothing = document.createElement("button");
-            smoothing.className = "visual-editor-button";
-            const updateSmoothing = () => smoothing.textContent = "TEXTURE FILTER · " + (current.smoothing ? "SMOOTH" : "CRISP");
-            updateSmoothing();
-            smoothing.addEventListener("click", () => {
-                current.smoothing = !current.smoothing;
-                updateSmoothing();
-                applyVisualSettings(current);
-            });
-            panel.appendChild(smoothing);
-
-            const actions = document.createElement("div");
-            actions.className = "visual-editor-actions";
-            const reset = document.createElement("button");
-            reset.className = "visual-editor-button";
-            reset.textContent = "RESET DEFAULT";
-            reset.addEventListener("click", () => {
-                Object.assign(current, visualDefaults);
-                applyVisualSettings(current);
-                panel.remove();
-                Input._editVisualEnhancement();
-            });
-            const close = document.createElement("button");
-            close.className = "visual-editor-button visual-editor-close";
-            close.textContent = "CLOSE";
-            close.addEventListener("click", () => panel.remove());
-            actions.append(reset, close);
-            panel.appendChild(actions);
-            gamepadRoot.appendChild(panel);
-        };
-
-        applyVisualSettings(getVisualSettings());""",
-)
-
-replace_once(
-    "patches/common/gamepad.js",
     """        const gamepadEditor = document.createElement("div");
         gamepadEditor.className = "editor";
         gamepadRoot.appendChild(gamepadEditor);""",
@@ -338,6 +192,152 @@ replace_once(
             gridButton.textContent = "GRID: OFF";""",
 )
 
+
+replace_once(
+    "patches/common/gamepad.js",
+    """        gridButton.addEventListener("click", () => {
+            gridEnabled = !gridEnabled;
+            gamepadRoot.classList.toggle("show-grid", gridEnabled);
+            gridButton.textContent = gridEnabled ? "GRID: ON" : "GRID: OFF";
+        });""",
+    """        gridButton.addEventListener("click", () => {
+            gridEnabled = !gridEnabled;
+            controlGridEnabled = gridEnabled;
+            gamepadRoot.classList.toggle("show-grid", gridEnabled);
+            gridButton.textContent = gridEnabled ? "GRID: ON · SNAP" : "GRID: OFF";
+        });""",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    """            opacityLabel.textContent = "BUTTON OPACITY · 82%";
+            gridEnabled = false;
+            gamepadRoot.classList.remove("show-grid");
+            gridButton.textContent = "GRID: OFF";""",
+    """            opacityLabel.textContent = "BUTTON OPACITY · 82%";
+            gridEnabled = false;
+            controlGridEnabled = false;
+            gamepadRoot.classList.remove("show-grid");
+            gridButton.textContent = "GRID: OFF";""",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    """            nwcompat.savedData.gamepad.opacity = Number(opacitySlider.value);
+            gridEnabled = false;
+            gamepadRoot.classList.remove("show-grid");
+            gridButton.textContent = "GRID: OFF";""",
+    """            nwcompat.savedData.gamepad.opacity = Number(opacitySlider.value);
+            gridEnabled = false;
+            controlGridEnabled = false;
+            gamepadRoot.classList.remove("show-grid");
+            gridButton.textContent = "GRID: OFF";""",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    """        Input._editControls = function () {
+            Draggable.inEditMode = true;
+            gamepadRoot.classList.add("edit");
+        };""",
+    """        Input._editControls = function () {
+            Draggable.inEditMode = true;
+            gamepadRoot.classList.add("edit");
+        };
+
+        const visualDefaults = { resolutionScale: 1, smoothing: true, saturation: 100, contrast: 100, brightness: 100 };
+        const getVisualSettings = () => ({ ...visualDefaults, ...(nwcompat.savedData.visual || {}) });
+        const applyVisualSettings = (settings) => {
+            nwcompat.savedData.visual = { ...settings };
+            const scaleMode = settings.smoothing ? PIXI.SCALE_MODES.LINEAR : PIXI.SCALE_MODES.NEAREST;
+            PIXI.settings.SCALE_MODE = scaleMode;
+            Object.values(PIXI.utils.TextureCache).forEach((texture) => {
+                if (texture && texture.baseTexture) {
+                    texture.baseTexture.scaleMode = scaleMode;
+                    texture.baseTexture.update();
+                }
+            });
+            const renderer = Graphics._renderer;
+            if (renderer) {
+                const dpr = window.devicePixelRatio || 1;
+                renderer.resolution = Math.min(Math.max(dpr * settings.resolutionScale, 0.5), 2);
+                renderer.resize(Graphics.width, Graphics.height);
+            }
+            if (Graphics._canvas) {
+                Graphics._canvas.style.filter = "saturate(" + settings.saturation + "%) contrast(" + settings.contrast + "%) brightness(" + settings.brightness + "%)";
+            }
+            nwcompat.saveData();
+        };
+
+        Input._editVisualEnhancement = function () {
+            const current = getVisualSettings();
+            const panel = document.createElement("div");
+            panel.className = "visual-editor";
+            const title = document.createElement("div");
+            title.className = "visual-editor-title";
+            title.textContent = "VISUAL ENHANCEMENT";
+            panel.appendChild(title);
+
+            const addSlider = (label, key, min, max, step, suffix) => {
+                const group = document.createElement("label");
+                group.className = "visual-editor-group";
+                const heading = document.createElement("span");
+                heading.className = "visual-editor-label";
+                const updateHeading = () => heading.textContent = label + " · " + (key === "resolutionScale" ? Math.round(current[key] * 100) : current[key]) + suffix;
+                updateHeading();
+                const slider = document.createElement("input");
+                slider.type = "range";
+                slider.min = String(min);
+                slider.max = String(max);
+                slider.step = String(step);
+                slider.value = String(key === "resolutionScale" ? current[key] * 100 : current[key]);
+                slider.addEventListener("input", () => {
+                    current[key] = key === "resolutionScale" ? Number(slider.value) / 100 : Number(slider.value);
+                    updateHeading();
+                    applyVisualSettings(current);
+                });
+                group.append(heading, slider);
+                panel.appendChild(group);
+            };
+
+            addSlider("RENDER SCALE", "resolutionScale", 50, 100, 5, "%");
+            addSlider("SATURATION", "saturation", 70, 130, 5, "%");
+            addSlider("CONTRAST", "contrast", 80, 120, 5, "%");
+            addSlider("BRIGHTNESS", "brightness", 85, 115, 5, "%");
+
+            const smoothing = document.createElement("button");
+            smoothing.className = "visual-editor-button";
+            const updateSmoothing = () => smoothing.textContent = "TEXTURE FILTER · " + (current.smoothing ? "SMOOTH" : "CRISP");
+            updateSmoothing();
+            smoothing.addEventListener("click", () => {
+                current.smoothing = !current.smoothing;
+                updateSmoothing();
+                applyVisualSettings(current);
+            });
+            panel.appendChild(smoothing);
+
+            const actions = document.createElement("div");
+            actions.className = "visual-editor-actions";
+            const reset = document.createElement("button");
+            reset.className = "visual-editor-button";
+            reset.textContent = "RESET DEFAULT";
+            reset.addEventListener("click", () => {
+                Object.assign(current, visualDefaults);
+                applyVisualSettings(current);
+                panel.remove();
+                Input._editVisualEnhancement();
+            });
+            const close = document.createElement("button");
+            close.className = "visual-editor-button visual-editor-close";
+            close.textContent = "CLOSE";
+            close.addEventListener("click", () => panel.remove());
+            actions.append(reset, close);
+            panel.appendChild(actions);
+            gamepadRoot.appendChild(panel);
+        };
+
+        applyVisualSettings(getVisualSettings());""",
+)
 
 replace_once(
     "patches/common/gamepad.js",
