@@ -15,7 +15,6 @@
             app:useSimpleSummaryProvider="true" />
         <SwitchPreference
             android:defaultValue="false"
-            android:dependency="@string/preference_directory"
             android:key="@string/preference_oneloader"
             android:title="Enable OneLoader"
             android:summary="Load compatible game mods at startup" />
@@ -33,6 +32,24 @@
             android:selectable="false"
             android:title="Touch controls"
             android:summary="Open the in-game menu and choose Edit controls to adjust the touch layout." />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="COLLECTION">
+        <Preference
+            android:key="screenshot_gallery"
+            android:title="Screenshot Gallery"
+            android:summary="View, share, and manage your in-game screenshots" />
+        <Preference
+            android:key="local_achievements"
+            android:title="Achievements"
+            android:summary="Track local milestones and play statistics" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="SAVE DATA">
+        <Preference
+            android:key="@string/preference_save_manager"
+            android:title="Save Manager"
+            android:summary="Create, review, and restore save backups" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="MODS">

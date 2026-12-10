@@ -55,13 +55,33 @@ public class MainActivity extends AppCompatActivity {
                 .commit();
 
         fragment.setOnPreferencesUpdateListener((preferences) -> {
-            playButton.setEnabled(fragment.canPlay(this, preferences));
+            // Keep PLAY interactive and explain setup requirements on tap.
+            playButton.setEnabled(true);
         });
 
-        playButton.setEnabled(fragment.canPlay(this, PreferenceManager.getDefaultSharedPreferences(this)));
+        playButton.setEnabled(true);
         playButton.setOnClickListener(v -> {
-            startActivity(new Intent(this, GameActivity.class));
-            finish();
+            if (!fragment.canPlay(this, PreferenceManager.getDefaultSharedPreferences(this))) {
+                fragment.showPlayRequirements();
+                return;
+            }
+            playButton.setEnabled(false);
+            new Thread(() -> {
+                String backupError = null;
+                try {
+                    SaveManager.createBackup(this, "before-session");
+                } catch (Exception e) {
+                    backupError = e.getMessage();
+                }
+                final String error = backupError;
+                runOnUiThread(() -> {
+                    if (error != null) {
+                        Toast.makeText(this, "Automatic backup failed: " + error, Toast.LENGTH_LONG).show();
+                    }
+                    startActivity(new Intent(this, GameActivity.class));
+                    finish();
+                });
+            }).start();
         });
     }
 }

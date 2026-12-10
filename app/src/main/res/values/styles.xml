@@ -3,6 +3,7 @@
     <style name="Theme.OmoriLauncher" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="colorAccent">#D95C59</item>
         <item name="colorControlNormal">#777A82</item>
+        <item name="colorButtonNormal">#E8A6A6</item>
         <item name="colorControlActivated">#D95C59</item>
         <item name="android:colorAccent">#D95C59</item>
         <item name="android:colorBackground">#F2EFE6</item>
@@ -24,5 +25,7 @@
         <item name="android:windowBackground">#17191F</item>
         <item name="android:textColorPrimary">#F4F0E8</item>
         <item name="android:textColorSecondary">#C4C7CF</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowFullscreen">true</item>
     </style>
 </resources>

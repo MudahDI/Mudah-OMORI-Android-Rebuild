@@ -10,7 +10,7 @@
     <LinearLayout
         android:id="@+id/header_panel"
         android:layout_width="match_parent"
-        android:layout_height="104dp"
+        android:layout_height="112dp"
         android:layout_marginTop="12dp"
         android:background="@drawable/bg_launcher_header"
         android:gravity="center_vertical"
@@ -33,14 +33,14 @@
             android:layout_marginTop="3dp"
             android:text="OMORI ANDROID"
             android:textColor="#F4F0E8"
-            android:textSize="22sp"
+            android:textSize="23sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="Game setup  •  Display  •  Mods"
+            android:text="Game setup  •  Display  •  Collection"
             android:textColor="#C8D7E8"
             android:textSize="12sp" />
     </LinearLayout>
