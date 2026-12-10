@@ -9,7 +9,7 @@ def replace_once(path, old, new):
     source = file.read_text(encoding="utf-8")
     count = source.count(old)
     if count != 1:
-        raise SystemExit(f"Patch safety check failed for {path}: expected one match, found {count}")
+        raise SystemExit(f"Patch safety check failed for {path}: expected one match, found {count}; target={old[:180]!r}")
     file.write_text(source.replace(old, new, 1), encoding="utf-8")
 
 replace_once(
