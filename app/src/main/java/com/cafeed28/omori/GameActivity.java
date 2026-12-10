@@ -9,7 +9,15 @@ import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.ViewGroup;
+import android.view.Gravity;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.appcompat.app.AlertDialog;
 
@@ -19,6 +27,8 @@ public class GameActivity extends Activity {
     private Dialog mQuitDialog;
     private long mSessionStartedAt;
     private long mAccumulatedSessionMs;
+    private View mAchievementBanner;
+    private final Handler mAchievementHandler = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -86,6 +96,67 @@ public class GameActivity extends Activity {
                 })
                 .setNegativeButton("No", (d, w) -> d.cancel())
                 .create();
+    }
+
+    void showAchievementUnlocked(String achievementId) {
+        OmoriAchievementCatalog.Item item = OmoriAchievementCatalog.find(achievementId);
+        if (item == null || isFinishing()) return;
+        runOnUiThread(() -> {
+            View decor = getWindow().getDecorView();
+            if (!(decor instanceof FrameLayout)) return;
+            FrameLayout root = (FrameLayout) decor;
+            if (mAchievementBanner != null) {
+                root.removeView(mAchievementBanner);
+                mAchievementHandler.removeCallbacksAndMessages(mAchievementBanner);
+            }
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dp(18), dp(13), dp(18), dp(13));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(Color.rgb(17, 17, 23));
+            bg.setCornerRadius(dp(10));
+            bg.setStroke(dp(2), Color.rgb(255, 42, 85));
+            card.setBackground(bg);
+            card.setElevation(dp(12));
+
+            TextView eyebrow = new TextView(this);
+            eyebrow.setText("ACHIEVEMENT UNLOCKED");
+            eyebrow.setTextColor(Color.rgb(255, 190, 75));
+            eyebrow.setTextSize(10);
+            eyebrow.setLetterSpacing(0.13f);
+            eyebrow.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
+            card.addView(eyebrow);
+
+            TextView title = new TextView(this);
+            title.setText(item.name);
+            title.setTextColor(Color.WHITE);
+            title.setTextSize(16);
+            title.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
+            title.setPadding(0, dp(4), 0, 0);
+            card.addView(title);
+
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            params.setMargins(dp(18), dp(34), dp(18), 0);
+            root.addView(card, params);
+            card.setAlpha(0f);
+            card.setTranslationY(-dp(18));
+            card.animate().alpha(1f).translationY(0f).setDuration(220).start();
+            mAchievementBanner = card;
+            mAchievementHandler.postAtTime(() -> {
+                if (mAchievementBanner != card) return;
+                card.animate().alpha(0f).translationY(-dp(12)).setDuration(250)
+                        .withEndAction(() -> {
+                            if (card.getParent() == root) root.removeView(card);
+                            if (mAchievementBanner == card) mAchievementBanner = null;
+                        }).start();
+            }, card, android.os.SystemClock.uptimeMillis() + 3800);
+        });
+    }
+
+    private int dp(float value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     @Override
