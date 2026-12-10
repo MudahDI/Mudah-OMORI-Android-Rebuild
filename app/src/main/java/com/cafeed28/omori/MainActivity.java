@@ -1,6 +1,7 @@
 package com.cafeed28.omori;
 
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.View;
@@ -51,6 +52,10 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         preferences.registerOnSharedPreferenceChangeListener(themeListener);
         setContentView(R.layout.activity_main);
+        boolean darkTheme = (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        getWindow().getDecorView().setSystemUiVisibility(darkTheme ? 0
+                : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
 
         Button playButton = findViewById(R.id.button_play);
         View headerPanel = findViewById(R.id.header_panel);
