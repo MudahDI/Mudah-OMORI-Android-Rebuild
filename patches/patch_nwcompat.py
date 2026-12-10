@@ -875,3 +875,77 @@ css.write_text(css.read_text(encoding="utf-8") + """
   background:#A8C9B5 !important; outline-color:#F4F0E8 !important;
 }
 """, encoding="utf-8")
+
+
+// Build 49: adjustable grid spacing and matching snap distance.
+replace_once(
+    "patches/common/gamepad.js",
+    "            const step = 32;",
+    "            const step = Math.max(12, Number(window.nwcompatGridSize) || 32);",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    "        const initialOpacity = nwcompat.savedData.gamepad.opacity ?? 0.82;",
+    "        const initialOpacity = nwcompat.savedData.gamepad.opacity ?? 0.82;\n        const initialGridSize = Math.min(96, Math.max(16, Number(nwcompat.savedData.gamepad.gridSize) || 32));",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    `            gridOverlay.style.setProperty("--nwcompat-grid-line", (1 / (window.devicePixelRatio || 1)) + "px");`,
+    `            gridOverlay.style.setProperty("--nwcompat-grid-line", (1 / (window.devicePixelRatio || 1)) + "px");\n            gridOverlay.style.setProperty("--nwcompat-grid-size", gridSize + "px");`,
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    "        setGridEnabled(false);\n        gridButton.addEventListener",
+    `        let gridSize = initialGridSize;
+        window.nwcompatGridSize = gridSize;
+        const gridSizeLabel = document.createElement("div");
+        gridSizeLabel.className = "editor-label";
+        gridSizeLabel.textContent = "GRID SIZE · " + gridSize + "px";
+        gamepadEditor.appendChild(gridSizeLabel);
+        const gridSizeSlider = document.createElement("input");
+        gridSizeSlider.type = "range";
+        gridSizeSlider.className = "editor-slider";
+        gridSizeSlider.min = "16";
+        gridSizeSlider.max = "96";
+        gridSizeSlider.step = "4";
+        gridSizeSlider.value = String(gridSize);
+        gridSizeSlider.addEventListener("input", () => {
+            gridSize = Number(gridSizeSlider.value);
+            window.nwcompatGridSize = gridSize;
+            gridSizeLabel.textContent = "GRID SIZE · " + gridSize + "px";
+            gridOverlay.style.setProperty("--nwcompat-grid-size", gridSize + "px");
+        });
+        gridSizeSlider.addEventListener("change", () => {
+            nwcompat.savedData.gamepad.gridSize = gridSize;
+            nwcompat.saveData();
+        });
+        gamepadEditor.appendChild(gridSizeSlider);
+        setGridEnabled(false);
+        gridButton.addEventListener`,
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    "            nwcompat.savedData.gamepad.opacity = Number(opacitySlider.value);",
+    "            nwcompat.savedData.gamepad.opacity = Number(opacitySlider.value);\n            nwcompat.savedData.gamepad.gridSize = gridSize;",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    `            opacityLabel.textContent = "BUTTON OPACITY · 82%";`,
+    `            opacityLabel.textContent = "BUTTON OPACITY · 82%";
+            gridSize = 32;
+            gridSizeSlider.value = "32";
+            window.nwcompatGridSize = 32;
+            gridOverlay.style.setProperty("--nwcompat-grid-size", "32px");
+            gridSizeLabel.textContent = "GRID SIZE · 32px";`,
+)
+
+replace_once(
+    "nwcompat.css",
+    "  background-size:32px 32px !important; background-position:0 0 !important;",
+    "  background-size:var(--nwcompat-grid-size,32px) var(--nwcompat-grid-size,32px) !important; background-position:0 0 !important;",
+)
