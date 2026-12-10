@@ -875,3 +875,99 @@ css.write_text(css.read_text(encoding="utf-8") + """
   background:#A8C9B5 !important; outline-color:#F4F0E8 !important;
 }
 """, encoding="utf-8")
+
+
+# Build 47: adjustable grid spacing and extended render scale.
+replace_once(
+    "patches/common/gamepad.js",
+    "            const step = 32;",
+    "            const step = Math.max(8, Number(window.nwcompatGridSize) || 32);",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    "        gamepadEditor.appendChild(gridButton);",
+    """        gamepadEditor.appendChild(gridButton);
+
+        let gridSize = Math.max(16, Math.min(96, Number(nwcompat.savedData.gamepad.gridSize) || 32));
+        window.nwcompatGridSize = gridSize;
+        const gridSizeLabel = document.createElement("div");
+        gridSizeLabel.className = "editor-label";
+        gridSizeLabel.textContent = `GRID SPACING · ${gridSize}px`;
+        gamepadEditor.appendChild(gridSizeLabel);
+        const gridSizeSlider = document.createElement("input");
+        gridSizeSlider.type = "range";
+        gridSizeSlider.className = "editor-slider";
+        gridSizeSlider.min = "16";
+        gridSizeSlider.max = "96";
+        gridSizeSlider.step = "4";
+        gridSizeSlider.value = String(gridSize);
+        gridSizeSlider.addEventListener("input", () => {
+            gridSize = Number(gridSizeSlider.value);
+            window.nwcompatGridSize = gridSize;
+            gridSizeLabel.textContent = `GRID SPACING · ${gridSize}px`;
+            if (window.nwcompatGridOverlay) {
+                window.nwcompatGridOverlay.style.setProperty("--nwcompat-grid-size", gridSize + "px");
+            }
+        });
+        gamepadEditor.appendChild(gridSizeSlider);""",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    "            sizeLabel.textContent = \"BUTTON SIZE · 60px\";",
+    "            sizeLabel.textContent = \"BUTTON SIZE · 60px\";\n            gridSize = 32;\n            gridSizeSlider.value = \"32\";\n            window.nwcompatGridSize = 32;\n            gridSizeLabel.textContent = \"GRID SPACING · 32px\";",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    "            nwcompat.savedData.gamepad.opacity = Number(opacitySlider.value);",
+    "            nwcompat.savedData.gamepad.opacity = Number(opacitySlider.value);\n            nwcompat.savedData.gamepad.gridSize = gridSize;",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    "        gridOverlay.className = \"nwcompat-grid-overlay\";",
+    "        gridOverlay.className = \"nwcompat-grid-overlay\";\n        window.nwcompatGridOverlay = gridOverlay;\n        gridOverlay.style.setProperty(\"--nwcompat-grid-size\", gridSize + \"px\");",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    "            gridOverlay.style.setProperty(\"--nwcompat-grid-line\", (1 / (window.devicePixelRatio || 1)) + \"px\");",
+    "            gridOverlay.style.setProperty(\"--nwcompat-grid-line\", (1 / (window.devicePixelRatio || 1)) + \"px\");\n            gridOverlay.style.setProperty(\"--nwcompat-grid-size\", gridSize + \"px\");",
+)
+
+replace_once(
+    "nwcompat.css",
+    "  background-size:32px 32px !important; background-position:0 0 !important;",
+    "  background-size:var(--nwcompat-grid-size,32px) var(--nwcompat-grid-size,32px) !important; background-position:0 0 !important;",
+)
+
+replace_once(
+    "patches/common/pixi.js",
+    "Math.min(Math.max(((nwcompat.savedData.visual && nwcompat.savedData.visual.resolutionScale) || 1), 0.5), 2)",
+    "Math.min(Math.max(((nwcompat.savedData.visual && nwcompat.savedData.visual.resolutionScale) || 1), 0.5), 4)",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    "Math.min(Math.max(Number(settings.resolutionScale) || 1, 0.5), 2)",
+    "Math.min(Math.max(Number(settings.resolutionScale) || 1, 0.5), 4)",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    'addSlider("RENDER SCALE", "resolutionScale", 50, 200, 10, "");',
+    'addSlider("RENDER SCALE", "resolutionScale", 50, 400, 10, "");',
+)
+
+css = root / "nwcompat.css"
+css.write_text(css.read_text(encoding="utf-8") + """
+/* Build 47: adjustable grid interval; retain crisp, non-blurred overlay. */
+.nwcompat-grid-overlay {
+  background-size:var(--nwcompat-grid-size,32px) var(--nwcompat-grid-size,32px) !important;
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important;
+}
+""", encoding="utf-8")
+print("Build 47 grid spacing and render scale patch applied.")
