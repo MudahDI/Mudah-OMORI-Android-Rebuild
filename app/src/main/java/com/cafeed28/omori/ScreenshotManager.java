@@ -39,7 +39,6 @@ public final class ScreenshotManager {
             try {
                 Uri saved = save(activity, bitmap);
                 if (saved == null) throw new IllegalStateException("Storage provider returned no image");
-                AchievementManager.unlock(activity, "photographer");
                 Toast.makeText(activity, "Screenshot saved to Pictures/OMORI Android", Toast.LENGTH_SHORT).show();
             } catch (Exception error) {
                 Toast.makeText(activity, "Could not save screenshot: " + error.getMessage(), Toast.LENGTH_LONG).show();

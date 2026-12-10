@@ -12,10 +12,16 @@ public final class AchievementManager {
     }
 
     public static void unlock(Context context, String id) {
+        setUnlocked(context, id, true);
+    }
+
+    public static void setUnlocked(Context context, String id, boolean unlocked) {
         SharedPreferences p = prefs(context);
-        if (!p.getBoolean(id, false)) {
-            p.edit().putBoolean(id, true).putLong(id + "_at", System.currentTimeMillis()).apply();
-        }
+        boolean previous = p.getBoolean(id, false);
+        SharedPreferences.Editor edit = p.edit().putBoolean(id, unlocked);
+        if (unlocked && !previous) edit.putLong(id + "_at", System.currentTimeMillis());
+        if (!unlocked) edit.remove(id + "_at");
+        edit.apply();
     }
 
     public static boolean isUnlocked(Context context, String id) {
@@ -28,18 +34,13 @@ public final class AchievementManager {
 
     public static void sessionStarted(Context context) {
         SharedPreferences p = prefs(context);
-        int sessions = p.getInt("sessions", 0) + 1;
-        p.edit().putInt("sessions", sessions).apply();
-        unlock(context, "first_steps");
-        if (sessions >= 5) unlock(context, "regular");
+        p.edit().putInt("sessions", p.getInt("sessions", 0) + 1).apply();
     }
 
     public static void sessionEnded(Context context, long durationMs) {
         SharedPreferences p = prefs(context);
         long total = p.getLong("playtime_ms", 0L) + Math.max(0L, durationMs);
         p.edit().putLong("playtime_ms", total).apply();
-        if (total >= 30L * 60L * 1000L) unlock(context, "long_journey");
-        if (total >= 3L * 60L * 60L * 1000L) unlock(context, "dedicated");
     }
 
     public static long getPlaytime(Context context) {
@@ -48,5 +49,13 @@ public final class AchievementManager {
 
     public static int getSessions(Context context) {
         return prefs(context).getInt("sessions", 0);
+    }
+
+    public static int getUnlockedCount(Context context) {
+        int count = 0;
+        for (OmoriAchievementCatalog.Item item : OmoriAchievementCatalog.all()) {
+            if (isUnlocked(context, item.id)) count++;
+        }
+        return count;
     }
 }
