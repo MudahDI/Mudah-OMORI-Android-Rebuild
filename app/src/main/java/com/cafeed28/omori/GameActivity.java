@@ -30,7 +30,7 @@ public class GameActivity extends Activity {
         // Draw edge-to-edge into short-edge display cutouts; do not reserve a black margin.
         mWebView.start();
 
-        final CharSequence[] menuItems = new CharSequence[] {"Toggle FPS counter", "Toggle touch input", "Edit controls", "Quit game"};
+        final CharSequence[] menuItems = new CharSequence[] {"Toggle FPS counter", "Toggle touch input", "Edit controls", "Visual Enhancement", "Quit game"};
 
         mMenuDialog = new AlertDialog.Builder(this)
                 .setTitle("Menu")
@@ -45,7 +45,10 @@ public class GameActivity extends Activity {
                         case 2: // Edit controls
                             mWebView.eval("Input._editControls();");
                             break;
-                        case 3: // Quit game
+                        case 3: // Visual Enhancement
+                            mWebView.eval("Input._editVisualEnhancement();");
+                            break;
+                        case 4: // Quit game
                             mQuitDialog.show();
                             break;
                     }
