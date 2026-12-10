@@ -1,49 +1,38 @@
-Languages: [русский](README_ru.md)
+# OMORI Android
 
-# OMORI for Android
+An unofficial Android rebuild of **OMORI**, based on Android WebView and [NWCompat](https://github.com/fifomori/nwcompat), with support for [OneLoader](https://mods.one/mod/oneloader).
 
-![spacexh_happy](.github/assets/spacexh_happy.png)
+This project adapts the Android runtime and does not include the original game files. You must provide your own legally obtained copy of OMORI.
 
-Android WebView + [nwcompat](https://github.com/fifomori/nwcompat)
+## Requirements
 
-# Prerequisites
+- A legally obtained copy of [OMORI](https://store.steampowered.com/app/1150690/OMORI/).
+- Android device running Android 8.0 (API 26) or newer.
 
-- [OMORI](https://store.steampowered.com/app/1150690/OMORI)
+## Installation
 
-# Installing
+1. Download and install the APK from the project's GitHub Actions artifact.
+2. Copy the `www` folder from your OMORI installation to your Android device.
+3. Open **OMORI Android**, select the game directory, and enter your own game key when prompted.
+4. Launch the game.
 
-## [Video tutorial](https://youtu.be/vewM9YLIpB0)
+## OneLoader
 
-1. Get and install APK
-2. Copy `www` folder from your OMORI installation to your phone
-3. Run app on your phone for first time, select game directory (step 2) and [enter key](#get-a-key)
-4. Now you can run game normally
+1. Install [OneLoader](https://mods.one/mod/oneloader) into your OMORI game directory.
+2. Enable OneLoader in the app settings.
+3. Restart the game.
 
-# Get a key
+For compatibility notes, see [Chromori's OneLoader documentation](https://github.com/fifomori/chromori#oneloader-).
 
-1. Launch OMORI from Steam
-2. Launch cmd (Win+R -> `cmd`)
-3. Paste and run this command
+## Build
 
-```cmd
-wmic process where caption='OMORI.exe' get commandline | findstr .*--6
-```
+The Android application and NWCompat bundle are built using the GitHub Actions workflow in this repository.
 
-4. Key is the string after `--` (not including `--`)
+## Credits and upstream projects
 
-# OneLoader
+- Original Android port: [fifomori/android](https://github.com/fifomori/android)
+- Runtime compatibility layer: [fifomori/nwcompat](https://github.com/fifomori/nwcompat)
+- Mod loader: [OneLoader](https://mods.one/mod/oneloader)
+- Game: [OMORI by OMOCAT](https://store.steampowered.com/app/1150690/OMORI/)
 
-To use OneLoader, [install](https://mods.one/mod/oneloader) it to your OMORI directory and enable it in settings
-
-![warning](.github/assets/warning.gif) **IMPORTANT**: see [chromori](https://github.com/fifomori/chromori#oneloader-)
-
-# Building
-
-1. Build [nwcompat](https://github.com/fifomori/nwcompat)
-2. Build in Android Studio
-
-# Credits
-
-- Onscreen gamepad buttons are made using [Xelu's FREE Controller Prompts](https://thoseawesomeguys.com/prompts/) and optimized using a tool from [this stackoverflow answer](https://stackoverflow.com/a/74330757/22076815)
-
-- For more credits see [nwcompat](https://github.com/fifomori/nwcompat#credits)
+This is an unofficial, community-made project and is not affiliated with or endorsed by OMOCAT.
