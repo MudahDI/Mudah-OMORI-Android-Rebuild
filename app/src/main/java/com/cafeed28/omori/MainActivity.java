@@ -1,6 +1,7 @@
 package com.cafeed28.omori;
 
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
@@ -8,6 +9,7 @@ import android.widget.Button;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -16,8 +18,28 @@ import androidx.preference.PreferenceManager;
 import java.io.IOException;
 
 public class MainActivity extends AppCompatActivity {
+    private final SharedPreferences.OnSharedPreferenceChangeListener themeListener =
+            (preferences, key) -> {
+                if ("appearance_mode".equals(key)) {
+                    applyTheme(preferences.getString(key, "system"));
+                }
+            };
+
+    private static void applyTheme(String mode) {
+        if ("light".equals(mode)) {
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
+        } else if ("dark".equals(mode)) {
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
+        } else {
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(this);
+        applyTheme(preferences.getString("appearance_mode", "system"));
+
         try {
             new Debug(getFilesDir().getAbsolutePath());
         } catch (IOException e) {
@@ -27,6 +49,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         super.onCreate(savedInstanceState);
+        preferences.registerOnSharedPreferenceChangeListener(themeListener);
         setContentView(R.layout.activity_main);
 
         Button playButton = findViewById(R.id.button_play);
@@ -54,10 +77,7 @@ public class MainActivity extends AppCompatActivity {
                 .replace(R.id.frame_preferences, fragment)
                 .commit();
 
-        fragment.setOnPreferencesUpdateListener((preferences) -> {
-            // Keep PLAY interactive and explain setup requirements on tap.
-            playButton.setEnabled(true);
-        });
+        fragment.setOnPreferencesUpdateListener((ignoredPreferences) -> playButton.setEnabled(true));
 
         playButton.setEnabled(true);
         playButton.setOnClickListener(v -> {
@@ -83,5 +103,11 @@ public class MainActivity extends AppCompatActivity {
                 });
             }).start();
         });
+    }
+
+    @Override
+    protected void onDestroy() {
+        PreferenceManager.getDefaultSharedPreferences(this).unregisterOnSharedPreferenceChangeListener(themeListener);
+        super.onDestroy();
     }
 }
