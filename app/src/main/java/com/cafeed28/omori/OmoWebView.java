@@ -25,6 +25,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.Locale;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 
 public class OmoWebView extends WebView {
     public interface OnCloseWindowListener {
@@ -62,6 +64,9 @@ public class OmoWebView extends WebView {
         mOneLoader = preferences.getBoolean(context.getString(R.string.preference_oneloader), false);
 
         addJavascriptInterface(new NwCompat(this, mDataDirectory, mGameDirectory, mKey), NwCompat.INTERFACE);
+        if (context instanceof GameActivity) {
+            addJavascriptInterface(new AchievementRuntimeBridge((GameActivity) context), "omoriAchievements");
+        }
         setWebViewClient(new ViewClient());
         setWebChromeClient(new ChromeClient());
         setLayerType(View.LAYER_TYPE_HARDWARE, null);
@@ -131,6 +136,12 @@ public class OmoWebView extends WebView {
     private class ViewClient extends WebViewClient {
         private final NwCompatPathHandler mPathHandler = new NwCompatPathHandler(mAssets, mGameDirectory);
         @Override
+        public void onPageFinished(WebView view, String url) {
+            super.onPageFinished(view, url);
+            if (url != null && url.startsWith("http://game/")) injectAchievementRuntime();
+        }
+
+        @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             var path = request.getUrl().getEncodedPath();
             if (path == null) return null;
@@ -140,6 +151,18 @@ public class OmoWebView extends WebView {
                 if (!decodedPath.contains("\0")) path = decodedPath;
             }
             return mPathHandler.handle(path, mOneLoader);
+        }
+    }
+
+    private void injectAchievementRuntime() {
+        try (InputStream input = mAssets.open("achievement-runtime.js");
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            evaluateJavascript(output.toString("UTF-8"), null);
+        } catch (Exception e) {
+            Debug.i().log(Log.ERROR, "failed to inject achievement runtime: %s", e.toString());
         }
     }
 
