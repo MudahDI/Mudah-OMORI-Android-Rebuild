@@ -273,9 +273,10 @@ replace_once(
                 renderer.resolution = renderScale;
                 renderer.resize(Graphics.width, Graphics.height);
             }
-            const renderCanvas = Graphics._canvas || (renderer && renderer.view);
+            const renderCanvas = (renderer && renderer.view) || Graphics._canvas;
             if (renderCanvas) {
-                renderCanvas.style.filter = "saturate(" + settings.saturation + "%) contrast(" + settings.contrast + "%) brightness(" + settings.brightness + "%)";
+                renderCanvas.style.setProperty("filter", "saturate(" + settings.saturation + "%) contrast(" + settings.contrast + "%) brightness(" + settings.brightness + "%)", "important");
+                renderCanvas.style.setProperty("will-change", "filter");
             }
         };
 
@@ -313,10 +314,10 @@ replace_once(
                 panel.appendChild(group);
             };
 
-            addSlider("RENDER SCALE", "resolutionScale", 50, 200, 25, "");
-            addSlider("SATURATION", "saturation", 70, 130, 5, "%");
-            addSlider("CONTRAST", "contrast", 80, 120, 5, "%");
-            addSlider("BRIGHTNESS", "brightness", 85, 115, 5, "%");
+            addSlider("RENDER SCALE", "resolutionScale", 50, 200, 10, "");
+            addSlider("SATURATION", "saturation", 0, 200, 5, "%");
+            addSlider("CONTRAST", "contrast", 50, 150, 5, "%");
+            addSlider("BRIGHTNESS", "brightness", 50, 150, 5, "%");
 
             const smoothing = document.createElement("button");
             smoothing.className = "visual-editor-button";
@@ -691,6 +692,7 @@ replace_once(
         const setGridEnabled = (enabled) => {
             gridEnabled = Boolean(enabled);
             window.nwcompatGridSnapEnabled = gridEnabled;
+            gridOverlay.style.setProperty("--nwcompat-grid-line", (1 / (window.devicePixelRatio || 1)) + "px");
             gridOverlay.hidden = !gridEnabled;
             gamepadRoot.classList.toggle("show-grid", gridEnabled);
             gridButton.textContent = gridEnabled ? "GRID: ON · SNAP" : "GRID: OFF";
@@ -833,3 +835,43 @@ css.write_text(css.read_text(encoding="utf-8") + """
     filter: drop-shadow(0 0 5px rgba(169,190,219,.22));
 }
 """, encoding="utf-8")
+
+
+// Build 41: crisp grid, previous circular controls, and working opacity.
+css.write_text(css.read_text(encoding="utf-8") + `
+.nwcompat-gamepad.edit { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+.nwcompat-grid-overlay {
+  background-image:
+    linear-gradient(rgba(244,240,232,.48) var(--nwcompat-grid-line,1px), transparent var(--nwcompat-grid-line,1px)),
+    linear-gradient(90deg,rgba(244,240,232,.48) var(--nwcompat-grid-line,1px),transparent var(--nwcompat-grid-line,1px)) !important;
+  background-size:32px 32px !important; background-position:0 0 !important;
+  image-rendering:pixelated !important; opacity:.82 !important;
+}
+/* Return to the previous simple four-circle D-pad. */
+.nwcompat-gamepad #pad-left .pad {
+  display:inline-grid !important; grid-template-columns:repeat(3,auto) !important;
+  grid-template-rows:repeat(3,auto) !important; gap:0 !important;
+  padding:0 !important; border:0 !important; border-radius:0 !important;
+  background:transparent !important; box-shadow:none !important;
+}
+.nwcompat-gamepad #pad-left .pad > div:nth-child(5) {
+  border:0 !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important;
+}
+.nwcompat-gamepad .button {
+  background:rgba(32,35,43,.78) !important; color:#F4F0E8 !important;
+  outline:2px solid rgba(244,240,232,.58) !important; outline-offset:-2px !important;
+  text-shadow:0 1px 3px rgba(0,0,0,.55) !important;
+  box-shadow:0 3px 10px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.12) !important;
+  opacity:var(--retro-opacity,.82) !important;
+}
+.nwcompat-gamepad #pad-left .button {
+  border-radius:50% !important; background:rgba(32,35,43,.78) !important;
+  color:#C8D7E8 !important; font-size:145% !important;
+}
+.nwcompat-gamepad .button.round { border-radius:50% !important; }
+.nwcompat-gamepad .button.square { border-radius:27% !important; }
+.nwcompat-gamepad .button.active {
+  transform:scale(.94) !important; color:#20232B !important;
+  background:#A8C9B5 !important; outline-color:#F4F0E8 !important;
+}
+`, encoding="utf-8")
