@@ -35,6 +35,13 @@
             android:summary="Open the in-game menu and choose Edit controls to adjust the touch layout." />
     </PreferenceCategory>
 
+    <PreferenceCategory android:title="SAVE DATA">
+        <Preference
+            android:key="@string/preference_save_manager"
+            android:title="Save Manager"
+            android:summary="Create, review, and restore save backups" />
+    </PreferenceCategory>
+
     <PreferenceCategory android:title="MODS">
         <Preference
             android:key="@string/preference_mod_manager"
