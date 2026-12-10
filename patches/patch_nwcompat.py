@@ -61,10 +61,25 @@ replace_once(
 
 replace_once(
     "patches/common/gamepad.js",
-    """            gridEnabled = false;
+    """            opacityLabel.textContent = "BUTTON OPACITY · 82%";
+            gridEnabled = false;
             gamepadRoot.classList.remove("show-grid");
             gridButton.textContent = "GRID: OFF";""",
-    """            gridEnabled = false;
+    """            opacityLabel.textContent = "BUTTON OPACITY · 82%";
+            gridEnabled = false;
+            controlGridEnabled = false;
+            gamepadRoot.classList.remove("show-grid");
+            gridButton.textContent = "GRID: OFF";""",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    """            nwcompat.savedData.gamepad.opacity = Number(opacitySlider.value);
+            gridEnabled = false;
+            gamepadRoot.classList.remove("show-grid");
+            gridButton.textContent = "GRID: OFF";""",
+    """            nwcompat.savedData.gamepad.opacity = Number(opacitySlider.value);
+            gridEnabled = false;
             controlGridEnabled = false;
             gamepadRoot.classList.remove("show-grid");
             gridButton.textContent = "GRID: OFF";""",
@@ -159,9 +174,9 @@ replace_once(
             reset.textContent = "RESET DEFAULT";
             reset.addEventListener("click", () => {
                 Object.assign(current, visualDefaults);
+                applyVisualSettings(current);
                 panel.remove();
                 Input._editVisualEnhancement();
-                applyVisualSettings(current);
             });
             const close = document.createElement("button");
             close.className = "visual-editor-button visual-editor-close";
