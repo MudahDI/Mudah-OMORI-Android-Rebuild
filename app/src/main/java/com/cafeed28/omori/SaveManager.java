@@ -84,7 +84,7 @@ public final class SaveManager {
             throw new IOException("Cannot create backup directory");
         }
 
-        String timestamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+        String timestamp = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(new Date());
         String safeReason = reason == null ? "manual" : reason.replaceAll("[^a-zA-Z0-9_-]", "-");
         File destination = new File(directory, timestamp + "-" + safeReason + ".zip");
         File temporary = new File(directory, destination.getName() + ".part");
@@ -142,8 +142,9 @@ public final class SaveManager {
             extractValidated(selected, staging);
             if (!containsGameSave(staging)) throw new IOException("Backup contains no game save files");
 
+            boolean hadCurrentSave = hasSaveData(context);
             rollback = createBackup(context, "before-restore");
-            if (rollback == null) throw new IOException("Could not create a safety backup");
+            if (hadCurrentSave && rollback == null) throw new IOException("Could not create a safety backup");
 
             if (!saveDir.exists() && !saveDir.mkdirs()) throw new IOException("Cannot create game save directory");
             clearSaveFiles(saveDir);
@@ -190,15 +191,14 @@ public final class SaveManager {
                     continue;
                 }
                 long size = entry.getSize();
-                if (size > 0) totalBytes += size;
-                if (totalBytes > MAX_RESTORE_BYTES) throw new IOException("Backup is larger than the restore limit");
+                if (size > MAX_RESTORE_BYTES) throw new IOException("Backup is larger than the restore limit");
                 Files.createDirectories(target.getParent());
                 try (InputStream input = zip.getInputStream(entry);
                      OutputStream output = Files.newOutputStream(target)) {
                     byte[] buffer = new byte[8192];
                     int read;
                     while ((read = input.read(buffer)) != -1) {
-                        totalBytes += size < 0 ? read : 0;
+                        totalBytes += read;
                         if (totalBytes > MAX_RESTORE_BYTES) throw new IOException("Backup is larger than the restore limit");
                         output.write(buffer, 0, read);
                     }
