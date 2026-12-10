@@ -629,3 +629,207 @@ css.write_text(css.read_text(encoding="utf-8") + retro_css, encoding="utf-8")
 print("NWCompat Android patch applied with source validation.")
 
 css.write_text(css.read_text(encoding="utf-8") + "/* Build 38 editor interaction overrides */\n.nwcompat-gamepad.edit { background: rgba(14,17,23,.20) !important; }\n.nwcompat-gamepad .editor {\n position:absolute !important; left:50% !important; top:50% !important;\n transform:translate(-50%,-50%) !important; width:min(360px,calc(100vw - 32px)) !important;\n height:auto !important; max-height:86vh !important; overflow-y:auto !important;\n box-sizing:border-box !important; padding:18px !important; gap:12px !important;\n border:1px solid rgba(169,190,219,.55) !important; border-radius:18px !important;\n background:rgba(32,35,43,.78) !important; backdrop-filter:blur(9px);\n -webkit-backdrop-filter:blur(9px); box-shadow:0 12px 40px rgba(0,0,0,.32) !important;\n pointer-events:auto !important; z-index:2147483000 !important;\n}\n.nwcompat-gamepad.edit .editor,.nwcompat-gamepad.edit .editor * { visibility:visible !important; }\n.nwcompat-gamepad .editor button,.nwcompat-gamepad .editor input { pointer-events:auto !important; }\n.nwcompat-visual-overlay {\n position:fixed !important; inset:0 !important; z-index:2147483647 !important;\n display:flex !important; align-items:center !important; justify-content:center !important;\n padding:16px !important; box-sizing:border-box !important;\n background:rgba(14,17,23,.28) !important; pointer-events:auto !important;\n}\n.nwcompat-visual-editor {\n position:relative !important; width:min(390px,100%) !important; max-height:88vh !important;\n overflow-y:auto !important; display:flex !important; flex-direction:column !important;\n gap:13px !important; box-sizing:border-box !important; padding:20px !important;\n border:1px solid rgba(169,190,219,.6) !important; border-radius:18px !important;\n background:rgba(32,35,43,.94) !important; color:#F4F0E8 !important;\n box-shadow:0 16px 48px rgba(0,0,0,.5) !important; font-family:sans-serif !important;\n pointer-events:auto !important;\n}\n.nwcompat-visual-editor * { pointer-events:auto !important; }\n.nwcompat-visual-editor .visual-editor-title { color:#F4F0E8; font-size:14px; font-weight:800; letter-spacing:.12em; }\n.nwcompat-visual-editor .visual-editor-group { display:flex; flex-direction:column; gap:6px; }\n.nwcompat-visual-editor .visual-editor-label { color:#A8C9B5; font-size:11px; font-weight:700; letter-spacing:.07em; }\n.nwcompat-visual-editor input[type=range] { width:100%; accent-color:#D95C59; }\n.nwcompat-visual-editor .visual-editor-button { min-height:40px; padding:9px 12px; border:1px solid #A9BEDB; border-radius:9px; background:rgba(169,190,219,.12); color:#F4F0E8; font-size:11px; font-weight:800; letter-spacing:.06em; }\n.nwcompat-visual-editor .visual-editor-actions { display:flex; gap:8px; }\n.nwcompat-visual-editor .visual-editor-actions button { flex:1; }\n.nwcompat-visual-editor .visual-editor-close { border-color:#D95C59; background:#D95C59; }\n", encoding="utf-8")
+
+
+# Build 40 corrective pass: grid overlay/snap, render-scale verification, D-pad styling.
+replace_once(
+    "patches/common/gamepad.js",
+    """        // Snap after virtual-gamepad commits its final drag delta.
+        const originalDraggablePointerEnd = Draggable.prototype._onPointerEnd;
+        Draggable.prototype._onPointerEnd = function (event) {
+            originalDraggablePointerEnd.call(this, event);
+            if (!Draggable.inEditMode || !window.nwcompatGridSnapEnabled) return;
+            const rect = this.el.getBoundingClientRect();
+            const step = 32;
+            const left = Math.max(0, Math.round(rect.left / step) * step);
+            const top = Math.max(0, Math.round(rect.top / step) * step);
+            const anchor = this.options.anchor;
+            this.options.inset.x = anchor.x === "right" ? Math.max(0, window.innerWidth - left - rect.width) : left;
+            this.options.inset.y = anchor.y === "bottom" ? Math.max(0, window.innerHeight - top - rect.height) : top;
+            this.el.style[anchor.x] = this.options.inset.x + "px";
+            this.el.style[anchor.y] = this.options.inset.y + "px";
+        };""",
+    """        // Capture the drag pointer so release is delivered even outside the wrapper.
+        const originalDraggablePointerDown = Draggable.prototype._onPointerDown;
+        Draggable.prototype._onPointerDown = function (event) {
+            originalDraggablePointerDown.call(this, event);
+            if (Draggable.inEditMode && this._prevClientX !== null && this.el.setPointerCapture) {
+                try { this.el.setPointerCapture(event.pointerId); } catch (_) {}
+            }
+        };
+
+        const originalDraggablePointerEnd = Draggable.prototype._onPointerEnd;
+        Draggable.prototype._onPointerEnd = function (event) {
+            originalDraggablePointerEnd.call(this, event);
+            if (!Draggable.inEditMode || !window.nwcompatGridSnapEnabled) return;
+            const rect = this.el.getBoundingClientRect();
+            const step = 32;
+            const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+            const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
+            const left = Math.max(0, Math.min(viewportWidth - rect.width, Math.round(rect.left / step) * step));
+            const top = Math.max(0, Math.min(viewportHeight - rect.height, Math.round(rect.top / step) * step));
+            const anchor = this.options.anchor;
+            this.options.inset.x = anchor.x === "right" ? viewportWidth - left - rect.width : left;
+            this.options.inset.y = anchor.y === "bottom" ? viewportHeight - top - rect.height : top;
+            this.el.style[anchor.x] = this.options.inset.x + "px";
+            this.el.style[anchor.y] = this.options.inset.y + "px";
+        };""",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    """        gridButton.addEventListener("click", () => {
+            gridEnabled = !gridEnabled;
+            window.nwcompatGridSnapEnabled = gridEnabled;
+            gamepadRoot.classList.toggle("show-grid", gridEnabled);
+            gridButton.textContent = gridEnabled ? "GRID: ON · SNAP" : "GRID: OFF";
+        });""",
+    """        const gridOverlay = document.createElement("div");
+        gridOverlay.className = "nwcompat-grid-overlay";
+        gridOverlay.hidden = true;
+        document.body.appendChild(gridOverlay);
+        const setGridEnabled = (enabled) => {
+            gridEnabled = Boolean(enabled);
+            window.nwcompatGridSnapEnabled = gridEnabled;
+            gridOverlay.hidden = !gridEnabled;
+            gamepadRoot.classList.toggle("show-grid", gridEnabled);
+            gridButton.textContent = gridEnabled ? "GRID: ON · SNAP" : "GRID: OFF";
+        };
+        setGridEnabled(false);
+        gridButton.addEventListener("click", () => setGridEnabled(!gridEnabled));""",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    """            opacityLabel.textContent = "BUTTON OPACITY · 82%";
+            gridEnabled = false;
+            gamepadRoot.classList.remove("show-grid");
+            gridButton.textContent = "GRID: OFF";""",
+    """            opacityLabel.textContent = "BUTTON OPACITY · 82%";
+            setGridEnabled(false);""",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    """            nwcompat.savedData.gamepad.opacity = Number(opacitySlider.value);
+            gridEnabled = false;
+            gamepadRoot.classList.remove("show-grid");
+            gridButton.textContent = "GRID: OFF";""",
+    """            nwcompat.savedData.gamepad.opacity = Number(opacitySlider.value);
+            setGridEnabled(false);""",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    """            const renderer = Graphics._renderer;
+            const renderScale = Math.min(Math.max(Number(settings.resolutionScale) || 1, 0.5), 2);
+            if (renderer) {
+                renderer.resolution = renderScale;
+                renderer.resize(Graphics.width, Graphics.height);
+            }
+            const renderCanvas = Graphics._canvas || (renderer && renderer.view);""",
+    """            const renderer = Graphics._renderer;
+            const renderScale = Math.min(Math.max(Number(settings.resolutionScale) || 1, 0.5), 2);
+            if (renderer) {
+                // PixiJS 6 applies a new drawing-buffer density after resize().
+                PIXI.settings.RESOLUTION = renderScale;
+                renderer.resolution = renderScale;
+                const logicalWidth = Number(Graphics.width) || renderer.screen.width;
+                const logicalHeight = Number(Graphics.height) || renderer.screen.height;
+                renderer.resize(logicalWidth, logicalHeight);
+                window.nwcompatVisualApplied = {
+                    scale: renderer.resolution,
+                    width: renderer.view.width,
+                    height: renderer.view.height,
+                };
+            } else {
+                window.nwcompatVisualApplied = { scale: 1, width: 0, height: 0, pending: true };
+            }
+            const renderCanvas = Graphics._canvas || (renderer && renderer.view);""",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    """                const updateHeading = () => heading.textContent = label + " · " + (key === "resolutionScale" ? Number(current[key]).toFixed(2) + "×" : current[key] + suffix);""",
+    """                const updateHeading = () => {
+                    if (key === "resolutionScale") {
+                        const active = window.nwcompatVisualApplied;
+                        const dimensions = active && !active.pending ? " · " + active.width + "×" + active.height : "";
+                        heading.textContent = label + " · " + Number(current[key]).toFixed(2) + "×" + dimensions;
+                    } else {
+                        heading.textContent = label + " · " + current[key] + suffix;
+                    }
+                };""",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    """                    current[key] = key === "resolutionScale" ? Number(slider.value) / 100 : Number(slider.value);
+                    updateHeading();
+                    applyVisualSettings(current);""",
+    """                    current[key] = key === "resolutionScale" ? Number(slider.value) / 100 : Number(slider.value);
+                    applyVisualSettings(current);
+                    updateHeading();""",
+)
+
+css.write_text(css.read_text(encoding="utf-8") + """
+/* Build 40: independent grid layer stays visible above the game and below controls. */
+.nwcompat-grid-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 99999 !important;
+    pointer-events: none !important;
+    background-image:
+        linear-gradient(rgba(244,240,232,.34) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(244,240,232,.34) 1px, transparent 1px) !important;
+    background-size: 32px 32px !important;
+    background-position: 0 0 !important;
+    opacity: .72 !important;
+}
+.nwcompat-grid-overlay[hidden] { display: none !important; }
+
+/* D-pad: preserve all four original gamepad indices; change only touch appearance. */
+.nwcompat-gamepad #pad-left .pad {
+    position: relative !important;
+    display: inline-grid !important;
+    grid-template-columns: repeat(3, var(--nwcompat-gamepad-button-size)) !important;
+    grid-template-rows: repeat(3, var(--nwcompat-gamepad-button-size)) !important;
+    gap: 2px !important;
+    padding: 7px !important;
+    border: 1px solid rgba(169,190,219,.48) !important;
+    border-radius: 22px !important;
+    background: linear-gradient(145deg, rgba(169,190,219,.20), rgba(32,35,43,.90)) !important;
+    box-shadow: 0 8px 22px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.16) !important;
+}
+.nwcompat-gamepad #pad-left .pad > div:nth-child(5) {
+    border: 1px solid rgba(244,240,232,.28);
+    border-radius: 9px;
+    background: radial-gradient(circle at 35% 30%, rgba(169,190,219,.48), rgba(32,35,43,.96) 72%);
+    box-shadow: inset 0 1px 3px rgba(0,0,0,.48), 0 1px 0 rgba(255,255,255,.08);
+}
+.nwcompat-gamepad #pad-left .button {
+    box-sizing: border-box !important;
+    width: var(--nwcompat-gamepad-button-size) !important;
+    height: var(--nwcompat-gamepad-button-size) !important;
+    margin: 0 !important;
+    border: 1px solid rgba(244,240,232,.34) !important;
+    outline: 0 !important;
+    background: linear-gradient(145deg, rgba(65,72,84,.96), rgba(32,35,43,.98)) !important;
+    color: transparent !important;
+    text-shadow: none !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -2px 3px rgba(0,0,0,.26), 0 2px 4px rgba(0,0,0,.22) !important;
+}
+.nwcompat-gamepad #pad-left #up { border-radius: 12px 12px 4px 4px !important; }
+.nwcompat-gamepad #pad-left #down { border-radius: 4px 4px 12px 12px !important; }
+.nwcompat-gamepad #pad-left #left { border-radius: 12px 4px 4px 12px !important; }
+.nwcompat-gamepad #pad-left #right { border-radius: 4px 12px 12px 4px !important; }
+.nwcompat-gamepad #pad-left .button.active {
+    background: linear-gradient(145deg, #A9BEDB, #829CBF) !important;
+    border-color: #F4F0E8 !important;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,.24), 0 0 0 1px rgba(244,240,232,.16) !important;
+    transform: scale(.96) !important;
+}
+.nwcompat-gamepad.edit #pad-left .pad {
+    filter: drop-shadow(0 0 5px rgba(169,190,219,.22));
+}
+""", encoding="utf-8")
