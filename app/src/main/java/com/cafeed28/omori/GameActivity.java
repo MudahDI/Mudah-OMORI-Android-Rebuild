@@ -18,6 +18,7 @@ public class GameActivity extends Activity {
     private Dialog mMenuDialog;
     private Dialog mQuitDialog;
     private long mSessionStartedAt;
+    private long mAccumulatedSessionMs;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -90,7 +91,8 @@ public class GameActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (mSessionStartedAt != 0L) {
-            AchievementManager.sessionEnded(this, System.currentTimeMillis() - mSessionStartedAt);
+            mAccumulatedSessionMs += System.currentTimeMillis() - mSessionStartedAt;
+            AchievementManager.sessionEnded(this, mAccumulatedSessionMs);
             mSessionStartedAt = 0L;
         }
         if (mWebView != null) {
@@ -114,6 +116,7 @@ public class GameActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (mSessionStartedAt == 0L) mSessionStartedAt = System.currentTimeMillis();
         GameCompatibility.hideSystemBars(this);
         GameCompatibility.resumeGame(mWebView);
     }
@@ -121,6 +124,10 @@ public class GameActivity extends Activity {
     @Override
     protected void onPause() {
         GameCompatibility.pauseGame(mWebView);
+        if (mSessionStartedAt != 0L) {
+            mAccumulatedSessionMs += System.currentTimeMillis() - mSessionStartedAt;
+            mSessionStartedAt = 0L;
+        }
         super.onPause();
     }
 
