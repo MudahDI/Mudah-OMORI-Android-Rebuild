@@ -165,8 +165,11 @@ replace_once(
 replace_once(
     "patches/common/gamepad.js",
     "            nwcompat.savedData.gamepad.buttonSize = parseInt(sizeSlider.value, 10);",
-    "            nwcompat.savedData.gamepad.buttonSize = parseInt(sizeSlider.value, 10);\n            nwcompat.savedData.gamepad.opacity = Number(opacitySlider.value);
-            gamepadRoot.classList.remove("show-grid");",
+    """            nwcompat.savedData.gamepad.buttonSize = parseInt(sizeSlider.value, 10);
+            nwcompat.savedData.gamepad.opacity = Number(opacitySlider.value);
+            gridEnabled = false;
+            gamepadRoot.classList.remove("show-grid");
+            gridButton.textContent = "GRID: OFF";""",
 )
 
 
