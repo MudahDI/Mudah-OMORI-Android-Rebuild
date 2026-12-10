@@ -12,44 +12,22 @@ import android.view.ViewGroup;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
-import androidx.core.view.WindowInsetsControllerCompat;
 
 public class GameActivity extends Activity {
     private OmoWebView mWebView;
     private Dialog mMenuDialog;
     private Dialog mQuitDialog;
 
-    private void hideSystemUI() {
-        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-        controller.hide(WindowInsetsCompat.Type.systemBars());
-        controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-    }
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        GameCompatibility.configureWindow(this);
         setContentView(R.layout.activity_game);
 
         mWebView = findViewById(R.id.webView);
         mWebView.setOnCloseWindowListener(this::finishAndRemoveTask);
 
-        ViewCompat.setOnApplyWindowInsetsListener(mWebView, (v, windowInsets) -> {
-            Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout());
-            ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
-
-            // i fucking hate android
-            if (insets.left > 0) mlp.leftMargin = insets.left;
-            else if (insets.right > 0) mlp.rightMargin = insets.right;
-
-            v.setLayoutParams(mlp);
-
-            return WindowInsetsCompat.CONSUMED;
-        });
-
+        // Draw edge-to-edge into short-edge display cutouts; do not reserve a black margin.
         mWebView.start();
 
         final CharSequence[] menuItems = new CharSequence[] {"Toggle FPS counter", "Toggle touch input", "Edit controls", "Quit game"};
@@ -122,22 +100,20 @@ public class GameActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        hideSystemUI();
-
-        if (mWebView != null) {
-            mWebView.onResume();
-            mWebView.eval("window.nw.Window.get().dispatchEvent(new Event('restore'));");
-        }
+        GameCompatibility.hideSystemBars(this);
+        GameCompatibility.resumeGame(mWebView);
     }
 
     @Override
     protected void onPause() {
-        if (mWebView != null) {
-            mWebView.eval("window.nw.Window.get().dispatchEvent(new Event('minimize'));");
-            mWebView.onPause();
-        }
-
+        GameCompatibility.pauseGame(mWebView);
         super.onPause();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) GameCompatibility.hideSystemBars(this);
     }
 
     @Override
