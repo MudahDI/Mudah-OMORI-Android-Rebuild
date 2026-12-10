@@ -124,6 +124,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         Preference logsClearPreference = findPreference(PREFERENCE_LOGS_CLEAR);
         Preference modManagerPreference = findPreference(PREFERENCE_MOD_MANAGER);
         Preference saveManagerPreference = findPreference(PREFERENCE_SAVE_MANAGER);
+        Preference galleryPreference = findPreference("screenshot_gallery");
+        Preference achievementsPreference = findPreference("local_achievements");
         if (directoryPreference == null || oneLoaderPreference == null || logsPreference == null
                 || logsClearPreference == null || modManagerPreference == null || saveManagerPreference == null) return;
 
@@ -138,6 +140,14 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         });
         modManagerPreference.setOnPreferenceClickListener(preference -> {
             if (ensureGameAccess(false)) showInstalledMods();
+            return true;
+        });
+        if (galleryPreference != null) galleryPreference.setOnPreferenceClickListener(preference -> {
+            startActivity(new Intent(requireContext(), ScreenshotGalleryActivity.class));
+            return true;
+        });
+        if (achievementsPreference != null) achievementsPreference.setOnPreferenceClickListener(preference -> {
+            startActivity(new Intent(requireContext(), AchievementActivity.class));
             return true;
         });
         saveManagerPreference.setOnPreferenceClickListener(preference -> {
