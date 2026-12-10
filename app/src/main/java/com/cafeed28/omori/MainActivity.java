@@ -30,18 +30,25 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         Button playButton = findViewById(R.id.button_play);
+        View headerPanel = findViewById(R.id.header_panel);
 
         ViewCompat.setOnApplyWindowInsetsListener(playButton, (v, windowInsets) -> {
             Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures());
             ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
-            mlp.bottomMargin = insets.bottom;
+            mlp.bottomMargin = Math.max(insets.bottom, Math.round(12 * getResources().getDisplayMetrics().density));
             v.setLayoutParams(mlp);
+            return WindowInsetsCompat.CONSUMED;
+        });
 
+        ViewCompat.setOnApplyWindowInsetsListener(headerPanel, (v, windowInsets) -> {
+            Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+            ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+            mlp.topMargin = insets.top + Math.round(12 * getResources().getDisplayMetrics().density);
+            v.setLayoutParams(mlp);
             return WindowInsetsCompat.CONSUMED;
         });
 
         var fragment = new SettingsFragment();
-
         getSupportFragmentManager()
                 .beginTransaction()
                 .replace(R.id.frame_preferences, fragment)
@@ -49,17 +56,6 @@ public class MainActivity extends AppCompatActivity {
 
         fragment.setOnPreferencesUpdateListener((preferences) -> {
             playButton.setEnabled(fragment.canPlay(this, preferences));
-        });
-
-        View framePreferences = findViewById(R.id.frame_preferences);
-
-        ViewCompat.setOnApplyWindowInsetsListener(framePreferences, (v, windowInsets) -> {
-            Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
-            ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
-            mlp.topMargin = insets.top;
-            v.setLayoutParams(mlp);
-
-            return WindowInsetsCompat.CONSUMED;
         });
 
         playButton.setEnabled(fragment.canPlay(this, PreferenceManager.getDefaultSharedPreferences(this)));

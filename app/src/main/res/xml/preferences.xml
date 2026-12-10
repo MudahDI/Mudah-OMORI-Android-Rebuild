@@ -1,49 +1,54 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
-    <PreferenceCategory android:title="Game setup">
+    <PreferenceCategory android:title="GAME FILES">
         <Preference
             android:key="@string/preference_directory"
-            android:title="Game directory" />
+            android:title="Game directory"
+            android:summary="Choose the folder that contains index.html" />
         <EditTextPreference
             android:key="@string/preference_key"
             android:selectAllOnFocus="true"
             android:singleLine="true"
-            android:title="Decryption key" />
+            android:title="Decryption key"
+            android:dialogTitle="Game decryption key"
+            android:useSimpleSummaryProvider="true" />
         <SwitchPreference
             android:defaultValue="false"
             android:dependency="@string/preference_directory"
             android:key="@string/preference_oneloader"
-            android:title="Enable OneLoader" />
+            android:title="Enable OneLoader"
+            android:summary="Load compatible game mods at startup" />
     </PreferenceCategory>
 
-    <PreferenceCategory android:title="Controls and display">
+    <PreferenceCategory android:title="CONTROLS & DISPLAY">
         <ListPreference
             android:defaultValue="60"
             android:entries="@array/refresh_rate_entries"
             android:entryValues="@array/refresh_rate_values"
             android:key="@string/preference_refresh_rate"
             android:title="Display refresh rate"
-            android:summary="60 Hz (stable)" />
+            android:summary="Choose the screen refresh rate used by the launcher" />
         <Preference
             android:selectable="false"
-            android:summary="During gameplay, press Back and choose Edit controls to customize the touch layout."
-            android:title="Touch controls" />
+            android:title="Touch controls"
+            android:summary="Open the in-game menu and choose Edit controls to adjust the touch layout." />
     </PreferenceCategory>
 
-    <PreferenceCategory android:title="Mod management">
+    <PreferenceCategory android:title="MODS">
         <Preference
             android:key="@string/preference_mod_manager"
             android:title="Installed mods"
-            android:summary="View mods detected in the game's mods folder" />
+            android:summary="Review mod folders detected by OneLoader" />
     </PreferenceCategory>
 
-    <PreferenceCategory android:title="Diagnostics">
+    <PreferenceCategory android:title="MAINTENANCE">
         <Preference
             android:key="@string/preference_logs"
-            android:title="Save debug logs" />
+            android:title="Save debug logs"
+            android:summary="Export a log file when troubleshooting is needed" />
         <Preference
             android:key="@string/preference_logs_clear"
-            android:summary="App restart is needed"
-            android:title="Clear debug logs" />
+            android:title="Clear debug logs"
+            android:summary="Clear saved logs and restart the app" />
     </PreferenceCategory>
 </PreferenceScreen>
