@@ -273,7 +273,7 @@ replace_once(
                 renderer.resolution = renderScale;
                 renderer.resize(Graphics.width, Graphics.height);
             }
-            const renderCanvas = (renderer && renderer.view) || Graphics._canvas;
+            const renderCanvas = Graphics._canvas || (renderer && renderer.view);
             if (renderCanvas) {
                 renderCanvas.style.setProperty("filter", "saturate(" + settings.saturation + "%) contrast(" + settings.contrast + "%) brightness(" + settings.brightness + "%)", "important");
                 renderCanvas.style.setProperty("will-change", "filter");
@@ -729,7 +729,7 @@ replace_once(
                 renderer.resolution = renderScale;
                 renderer.resize(Graphics.width, Graphics.height);
             }
-            const renderCanvas = Graphics._canvas || (renderer && renderer.view);""",
+            const renderCanvas = (renderer && renderer.view) || Graphics._canvas;""",
     """            const renderer = Graphics._renderer;
             const renderScale = Math.min(Math.max(Number(settings.resolutionScale) || 1, 0.5), 2);
             if (renderer) {
