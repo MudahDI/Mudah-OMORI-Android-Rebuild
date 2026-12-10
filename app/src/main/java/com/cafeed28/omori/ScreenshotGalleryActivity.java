@@ -90,12 +90,17 @@ public class ScreenshotGalleryActivity extends Activity {
     private void loadImages() {
         images.clear();
         Uri collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
-        String[] projection = {MediaStore.Images.Media._ID, MediaStore.Images.Media.RELATIVE_PATH};
-        String selection = null;
-        String[] args = null;
+        String[] projection;
+        String selection;
+        String[] args;
         if (Build.VERSION.SDK_INT >= 29) {
+            projection = new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.RELATIVE_PATH};
             selection = MediaStore.Images.Media.RELATIVE_PATH + "=?";
             args = new String[]{"Pictures/OMORI Android/"};
+        } else {
+            projection = new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.DATA};
+            selection = MediaStore.Images.Media.DATA + " LIKE ?";
+            args = new String[]{"%/Pictures/OMORI Android/%"};
         }
         try (Cursor cursor = getContentResolver().query(collection, projection, selection, args, MediaStore.Images.Media.DATE_ADDED + " DESC")) {
             if (cursor != null) {
