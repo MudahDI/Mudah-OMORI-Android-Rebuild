@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
     <PreferenceCategory android:title="GAME FILES">
         <Preference
             android:key="@string/preference_directory"
@@ -11,7 +12,7 @@
             android:singleLine="true"
             android:title="Decryption key"
             android:dialogTitle="Game decryption key"
-            android:useSimpleSummaryProvider="true" />
+            app:useSimpleSummaryProvider="true" />
         <SwitchPreference
             android:defaultValue="false"
             android:dependency="@string/preference_directory"
