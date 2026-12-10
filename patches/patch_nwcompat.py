@@ -729,7 +729,7 @@ replace_once(
                 renderer.resolution = renderScale;
                 renderer.resize(Graphics.width, Graphics.height);
             }
-            const renderCanvas = (renderer && renderer.view) || Graphics._canvas;""",
+            const renderCanvas = Graphics._canvas || (renderer && renderer.view);""",
     """            const renderer = Graphics._renderer;
             const renderScale = Math.min(Math.max(Number(settings.resolutionScale) || 1, 0.5), 2);
             if (renderer) {
@@ -747,7 +747,7 @@ replace_once(
             } else {
                 window.nwcompatVisualApplied = { scale: 1, width: 0, height: 0, pending: true };
             }
-            const renderCanvas = Graphics._canvas || (renderer && renderer.view);""",
+            const renderCanvas = (renderer && renderer.view) || Graphics._canvas;""",
 )
 
 replace_once(
