@@ -72,7 +72,51 @@ replace_once(
         const editorHint = document.createElement("div");
         editorHint.className = "editor-hint";
         editorHint.textContent = "Drag the controls to reposition them.";
-        gamepadEditor.appendChild(editorHint);""",
+
+        gamepadEditor.appendChild(editorHint);
+
+        const gridButton = document.createElement("button");
+        gridButton.type = "button";
+        gridButton.className = "editor-secondary";
+        let gridEnabled = false;
+        gridButton.textContent = "GRID: OFF";
+        gridButton.addEventListener("click", () => {
+            gridEnabled = !gridEnabled;
+            gamepadRoot.classList.toggle("show-grid", gridEnabled);
+            gridButton.textContent = gridEnabled ? "GRID: ON" : "GRID: OFF";
+        });
+        gamepadEditor.appendChild(gridButton);
+
+        const resetButton = document.createElement("button");
+        resetButton.type = "button";
+        resetButton.className = "editor-secondary";
+        resetButton.textContent = "RESET TO DEFAULT";
+        resetButton.addEventListener("click", () => {
+            const defaults = {
+                "pad-left": { x: 16, y: 64 },
+                "pad-right": { x: 16, y: 64 },
+                "trigger-left": { x: 24, y: 8 },
+                "trigger-right": { x: 24, y: 8 },
+            };
+            for (const draggable of Draggable.draggables) {
+                const inset = defaults[draggable.el.id];
+                if (!inset) continue;
+                draggable.options.inset = { ...inset };
+                const anchor = draggable.options.anchor;
+                draggable.el.style[anchor.x] = inset.x + "px";
+                draggable.el.style[anchor.y] = inset.y + "px";
+            }
+            sizeSlider.value = "60";
+            gamepadRoot.style.setProperty("--nwcompat-gamepad-button-size", "60px");
+            sizeLabel.textContent = "BUTTON SIZE · 60px";
+            opacitySlider.value = "0.82";
+            gamepadRoot.style.setProperty("--retro-opacity", "0.82");
+            opacityLabel.textContent = "BUTTON OPACITY · 82%";
+            gridEnabled = false;
+            gamepadRoot.classList.remove("show-grid");
+            gridButton.textContent = "GRID: OFF";
+        });
+        gamepadEditor.appendChild(resetButton);""",
 )
 
 replace_once(
@@ -121,7 +165,8 @@ replace_once(
 replace_once(
     "patches/common/gamepad.js",
     "            nwcompat.savedData.gamepad.buttonSize = parseInt(sizeSlider.value, 10);",
-    "            nwcompat.savedData.gamepad.buttonSize = parseInt(sizeSlider.value, 10);\n            nwcompat.savedData.gamepad.opacity = Number(opacitySlider.value);",
+    "            nwcompat.savedData.gamepad.buttonSize = parseInt(sizeSlider.value, 10);\n            nwcompat.savedData.gamepad.opacity = Number(opacitySlider.value);
+            gamepadRoot.classList.remove("show-grid");",
 )
 
 
@@ -289,6 +334,26 @@ source += """
 .nwcompat-gamepad .editor-save:active {
     background: #B94B49;
     transform: scale(0.98);
+}
+
+.nwcompat-gamepad .editor-secondary {
+    min-width: 160px;
+    padding: 10px 20px;
+    border: 1px solid #A9BEDB;
+    border-radius: 10px;
+    background: rgba(169, 190, 219, 0.12);
+    color: #F4F0E8;
+    font: 700 12px sans-serif;
+    letter-spacing: 0.06em;
+}
+
+.nwcompat-gamepad.show-grid {
+    background-color: rgba(32, 35, 43, 0.18);
+    background-image:
+        linear-gradient(rgba(244, 240, 232, 0.24) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(244, 240, 232, 0.24) 1px, transparent 1px);
+    background-size: 32px 32px;
+    background-position: center center;
 }
 """
 
