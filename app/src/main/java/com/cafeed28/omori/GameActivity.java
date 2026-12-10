@@ -92,9 +92,9 @@ public class GameActivity extends Activity {
     protected void onDestroy() {
         if (mSessionStartedAt != 0L) {
             mAccumulatedSessionMs += System.currentTimeMillis() - mSessionStartedAt;
-            AchievementManager.sessionEnded(this, mAccumulatedSessionMs);
             mSessionStartedAt = 0L;
         }
+        AchievementManager.sessionEnded(this, mAccumulatedSessionMs);
         if (mWebView != null) {
             try {
                 ViewGroup contentView = (ViewGroup) mWebView.getParent();
