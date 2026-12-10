@@ -11,8 +11,13 @@ public final class AchievementManager {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    public static void unlock(Context context, String id) {
-        setUnlocked(context, id, true);
+    /** Returns true only for the first unlock, so notifications cannot repeat. */
+    public static boolean unlock(Context context, String id) {
+        if (id == null || OmoriAchievementCatalog.find(id) == null) return false;
+        SharedPreferences p = prefs(context);
+        if (p.getBoolean(id, false)) return false;
+        p.edit().putBoolean(id, true).putLong(id + "_at", System.currentTimeMillis()).apply();
+        return true;
     }
 
     public static void setUnlocked(Context context, String id, boolean unlocked) {
