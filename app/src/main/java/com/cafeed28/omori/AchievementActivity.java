@@ -4,26 +4,39 @@ import android.app.Activity;
 import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.text.DateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 public class AchievementActivity extends Activity {
-    private int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+    private static final String[] CATEGORIES = {"All", "Story", "Neutral", "Sunny Route", "Omori Route"};
+    private LinearLayout list;
+    private TextView progress;
+    private EditText search;
+    private String selectedCategory = "All";
+    private boolean showDescriptions = false;
 
+    private int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private boolean isDarkTheme() {
         return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
     }
 
-    @Override
-    protected void onCreate(Bundle state) {
+    @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(getColor(R.color.app_background));
         getWindow().setNavigationBarColor(getColor(R.color.app_background));
@@ -32,41 +45,170 @@ public class AchievementActivity extends Activity {
 
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(20), dp(18), dp(20), dp(24));
+        page.setPadding(dp(16), dp(14), dp(16), dp(14));
         page.setBackgroundColor(getColor(R.color.app_background));
 
-        TextView eyebrow = text("LOCAL COLLECTION", 11, getColor(R.color.app_accent), true);
+        TextView eyebrow = text("LOCAL COLLECTION", 10, getColor(R.color.app_accent), true);
         eyebrow.setLetterSpacing(0.12f);
         page.addView(eyebrow);
-        TextView title = text("Achievements", 28, getColor(R.color.app_text_primary), true);
-        title.setPadding(0, dp(5), 0, dp(3));
+        TextView title = text("OMORI Achievements", 25, getColor(R.color.app_text_primary), true);
+        title.setPadding(0, dp(3), 0, dp(2));
         page.addView(title);
-        page.addView(text("Progress is stored only on this device.", 13, getColor(R.color.app_text_secondary), false));
+        progress = text("", 13, getColor(R.color.app_text_secondary), true);
+        progress.setPadding(0, 0, 0, dp(10));
+        page.addView(progress);
 
-        long playtime = AchievementManager.getPlaytime(this);
-        int sessions = AchievementManager.getSessions(this);
-        long minutes = playtime / 60000L;
-        LinearLayout stats = new LinearLayout(this);
-        stats.setPadding(dp(14), dp(12), dp(14), dp(12));
-        stats.setOrientation(LinearLayout.HORIZONTAL);
-        stats.setBackgroundResource(R.drawable.bg_stats_panel);
-        LinearLayout.LayoutParams statsParams = new LinearLayout.LayoutParams(-1, -2);
-        statsParams.setMargins(0, dp(18), 0, dp(18));
-        page.addView(stats, statsParams);
-        stats.addView(stat("PLAY TIME", minutes + " min"));
-        stats.addView(stat("SESSIONS", String.valueOf(sessions)));
+        search = new EditText(this);
+        search.setSingleLine(true);
+        search.setTextSize(14);
+        search.setHint("Search achievements...");
+        search.setPadding(dp(12), dp(7), dp(12), dp(7));
+        search.setBackgroundResource(R.drawable.bg_settings_panel);
+        page.addView(search, new LinearLayout.LayoutParams(-1, dp(44)));
 
-        addAchievement(page, "FIRST STEPS", "Launch the game for the first time.", "first_steps");
-        addAchievement(page, "REGULAR", "Start five game sessions.", "regular");
-        addAchievement(page, "LONG JOURNEY", "Accumulate 30 minutes of play time.", "long_journey");
-        addAchievement(page, "DEDICATED", "Accumulate three hours of play time.", "dedicated");
-        addAchievement(page, "PHOTOGRAPHER", "Save your first in-game screenshot.", "photographer");
-        addAchievement(page, "MEMORY KEEPER", "Create your first save backup.", "memory_keeper");
+        CheckBox spoilers = new CheckBox(this);
+        spoilers.setText("Show descriptions (may contain spoilers)");
+        spoilers.setTextSize(12);
+        spoilers.setTextColor(getColor(R.color.app_text_secondary));
+        spoilers.setButtonTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.app_accent)));
+        spoilers.setChecked(false);
+        spoilers.setOnCheckedChangeListener((button, checked) -> {
+            showDescriptions = checked;
+            renderList();
+        });
+        page.addView(spoilers);
+
+        HorizontalScrollView categoriesScroll = new HorizontalScrollView(this);
+        categoriesScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout categories = new LinearLayout(this);
+        categories.setOrientation(LinearLayout.HORIZONTAL);
+        for (String category : CATEGORIES) {
+            Button chip = new Button(this);
+            chip.setText(category);
+            chip.setTextSize(11);
+            chip.setAllCaps(false);
+            chip.setMinHeight(dp(38));
+            chip.setPadding(dp(10), 0, dp(10), 0);
+            chip.setOnClickListener(v -> {
+                selectedCategory = category;
+                renderList();
+                for (int i = 0; i < categories.getChildCount(); i++) {
+                    Button button = (Button) categories.getChildAt(i);
+                    button.setAlpha(button.getText().toString().equals(selectedCategory) ? 1f : 0.65f);
+                }
+            });
+            chip.setAlpha(category.equals(selectedCategory) ? 1f : 0.65f);
+            LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(-2, dp(38));
+            chipParams.setMargins(0, 0, dp(6), 0);
+            categories.addView(chip, chipParams);
+        }
+        categoriesScroll.addView(categories);
+        page.addView(categoriesScroll);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.addView(page);
-        setContentView(scroll);
+        list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(0, dp(10), 0, dp(12));
+        scroll.addView(list);
+        page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(page);
+
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { renderList(); }
+            @Override public void afterTextChanged(Editable s) {}
+        });
+        renderList();
+    }
+
+    @Override protected void onResume() { super.onResume(); if (list != null) renderList(); }
+
+    private void renderList() {
+        if (list == null) return;
+        list.removeAllViews();
+        int unlocked = AchievementManager.getUnlockedCount(this);
+        progress.setText(unlocked + " / " + OmoriAchievementCatalog.size() + " completed  ·  "
+                + Math.round(unlocked * 100f / OmoriAchievementCatalog.size()) + "%");
+
+        String query = search == null ? "" : search.getText().toString().trim().toLowerCase(Locale.ROOT);
+        List<OmoriAchievementCatalog.Item> visible = new ArrayList<>();
+        for (OmoriAchievementCatalog.Item item : OmoriAchievementCatalog.all()) {
+            if (!"All".equals(selectedCategory) && !selectedCategory.equals(item.category)) continue;
+            if (!query.isEmpty() && !item.name.toLowerCase(Locale.ROOT).contains(query)
+                    && !item.description.toLowerCase(Locale.ROOT).contains(query)) continue;
+            visible.add(item);
+        }
+        if (visible.isEmpty()) {
+            TextView empty = text("No matching achievements.", 13, getColor(R.color.app_text_secondary), false);
+            empty.setGravity(Gravity.CENTER);
+            list.addView(empty, new LinearLayout.LayoutParams(-1, dp(100)));
+        } else {
+            String previousCategory = "";
+            for (OmoriAchievementCatalog.Item item : visible) {
+                if ("All".equals(selectedCategory) && !previousCategory.equals(item.category)) {
+                    TextView section = text(item.category.toUpperCase(Locale.ROOT), 11,
+                            getColor(R.color.app_accent), true);
+                    section.setLetterSpacing(0.1f);
+                    section.setPadding(0, dp(10), 0, dp(7));
+                    list.addView(section);
+                    previousCategory = item.category;
+                }
+                addAchievement(item);
+            }
+        }
+    }
+
+    private void addAchievement(OmoriAchievementCatalog.Item item) {
+        boolean unlocked = AchievementManager.isUnlocked(this, item.id);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(13), dp(11), dp(13), dp(11));
+        card.setBackgroundResource(R.drawable.bg_collection_card);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, 0, 0, dp(7));
+        list.addView(card, params);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name = text(item.name, 13,
+                getColor(unlocked ? R.color.app_text_primary : R.color.app_text_secondary), true);
+        row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+
+        Button toggle = new Button(this);
+        toggle.setText(unlocked ? "COMPLETED" : "MARK DONE");
+        toggle.setTextSize(9);
+        toggle.setAllCaps(false);
+        toggle.setMinHeight(dp(34));
+        toggle.setPadding(dp(8), 0, dp(8), 0);
+        toggle.setOnClickListener(v -> {
+            AchievementManager.setUnlocked(this, item.id, !AchievementManager.isUnlocked(this, item.id));
+            renderList();
+        });
+        row.addView(toggle);
+        card.addView(row);
+
+        if (showDescriptions) {
+            TextView description = text(item.description, 12,
+                    getColor(R.color.app_text_secondary), false);
+            description.setPadding(0, dp(6), 0, 0);
+            card.addView(description);
+        } else if (!unlocked) {
+            TextView hidden = text("Description hidden to avoid spoilers.", 10,
+                    getColor(R.color.app_text_secondary), false);
+            hidden.setPadding(0, dp(5), 0, 0);
+            card.addView(hidden);
+        }
+
+        if (unlocked) {
+            long at = AchievementManager.getUnlockedAt(this, item.id);
+            String date = at > 0 ? DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault())
+                    .format(new Date(at)) : "Manually marked";
+            TextView stamp = text("Completed · " + date, 10,
+                    getColor(R.color.app_text_secondary), false);
+            stamp.setPadding(0, dp(5), 0, 0);
+            card.addView(stamp);
+        }
     }
 
     private TextView text(String value, int size, int color, boolean bold) {
@@ -76,49 +218,5 @@ public class AchievementActivity extends Activity {
         view.setTextColor(color);
         if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         return view;
-    }
-
-    private LinearLayout stat(String label, String value) {
-        LinearLayout item = new LinearLayout(this);
-        item.setOrientation(LinearLayout.VERTICAL);
-        item.setPadding(dp(4), 0, dp(16), 0);
-        TextView heading = text(label, 10, getColor(R.color.app_accent), true);
-        TextView number = text(value, 19, getColor(R.color.app_text_primary), true);
-        number.setPadding(0, dp(4), 0, 0);
-        item.addView(heading);
-        item.addView(number);
-        return item;
-    }
-
-    private void addAchievement(LinearLayout parent, String name, String description, String id) {
-        boolean unlocked = AchievementManager.isUnlocked(this, id);
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(15), dp(13), dp(15), dp(13));
-        card.setBackgroundResource(R.drawable.bg_collection_card);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.setMargins(0, 0, 0, dp(9));
-        parent.addView(card, params);
-
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = text(name, 14, getColor(unlocked ? R.color.app_text_primary : R.color.app_text_secondary), true);
-        row.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-
-        TextView state = text(unlocked ? "UNLOCKED" : "LOCKED", 10, unlocked ? 0xFF0D0D0D : 0xFFFFFFFF, true);
-        state.setBackgroundResource(unlocked ? R.drawable.bg_achievement_unlocked : R.drawable.bg_achievement_locked);
-        state.setPadding(dp(7), dp(4), dp(7), dp(4));
-        row.addView(state);
-        card.addView(row);
-
-        TextView detail = text(description, 12, getColor(R.color.app_text_secondary), false);
-        detail.setPadding(0, dp(7), 0, 0);
-        card.addView(detail);
-        if (unlocked) {
-            long at = AchievementManager.getUnlockedAt(this, id);
-            TextView date = text(at > 0 ? "Unlocked · " + DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault()).format(new Date(at)) : "Unlocked", 10, getColor(R.color.app_text_secondary), false);
-            date.setPadding(0, dp(6), 0, 0);
-            card.addView(date);
-        }
     }
 }
