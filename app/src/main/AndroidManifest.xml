@@ -26,6 +26,14 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".ScreenshotGalleryActivity"
+            android:exported="false"
+            android:theme="@style/Theme.OmoriLauncher" />
+        <activity
+            android:name=".AchievementActivity"
+            android:exported="false"
+            android:theme="@style/Theme.OmoriLauncher" />
+        <activity
             android:name=".GameActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="true"
