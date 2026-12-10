@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.ViewGroup;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.graphics.Insets;
@@ -77,7 +78,23 @@ public class GameActivity extends Activity {
         mQuitDialog = new AlertDialog.Builder(this)
                 .setTitle("Quit game")
                 .setMessage("Are you sure you want to quit?")
-                .setPositiveButton("Yes", (d, w) -> finishAndRemoveTask())
+                .setPositiveButton("Yes", (d, w) -> {
+                    new Thread(() -> {
+                        String backupError = null;
+                        try {
+                            SaveManager.createBackup(this, "after-session");
+                        } catch (Exception e) {
+                            backupError = e.getMessage();
+                        }
+                        final String error = backupError;
+                        runOnUiThread(() -> {
+                            if (error != null) {
+                                Toast.makeText(this, "Exit backup failed: " + error, Toast.LENGTH_LONG).show();
+                            }
+                            finishAndRemoveTask();
+                        });
+                    }).start();
+                })
                 .setNegativeButton("No", (d, w) -> d.cancel())
                 .create();
     }
