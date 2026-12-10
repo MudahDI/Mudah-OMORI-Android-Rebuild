@@ -3,7 +3,7 @@ package com.cafeed28.omori;
 import android.app.Activity;
 import android.content.ContentValues;
 import android.graphics.Bitmap;
-import android.graphics.PixelCopy;
+import android.view.PixelCopy;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
