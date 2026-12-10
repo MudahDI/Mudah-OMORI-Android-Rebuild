@@ -83,55 +83,58 @@ replace_once(
 
 replace_once(
     "patches/common/gamepad.js",
+    "        const initialButtonSize = nwcompat.savedData.gamepad.buttonSize || 60;",
+    "        const initialButtonSize = nwcompat.savedData.gamepad.buttonSize || 60;\\n        const initialOpacity = nwcompat.savedData.gamepad.opacity ?? 0.82;",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    '        gamepadRoot.style.setProperty("--nwcompat-gamepad-button-size", `${initialButtonSize}px`);',
+    '        gamepadRoot.style.setProperty("--nwcompat-gamepad-button-size", `${initialButtonSize}px`);\\n        gamepadRoot.style.setProperty("--retro-opacity", initialOpacity);',
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    "        gamepadEditor.appendChild(sizeSlider);",
+    """        gamepadEditor.appendChild(sizeSlider);
+
+        const opacityLabel = document.createElement("div");
+        opacityLabel.className = "editor-label";
+        opacityLabel.textContent = `BUTTON OPACITY · ${Math.round(initialOpacity * 100)}%`;
+        gamepadEditor.appendChild(opacityLabel);
+
+        const opacitySlider = document.createElement("input");
+        opacitySlider.type = "range";
+        opacitySlider.className = "editor-slider";
+        opacitySlider.min = "0.25";
+        opacitySlider.max = "1";
+        opacitySlider.step = "0.05";
+        opacitySlider.value = initialOpacity;
+        opacitySlider.addEventListener("input", (e) => {
+            const opacity = Number(e.target.value);
+            gamepadRoot.style.setProperty("--retro-opacity", opacity);
+            opacityLabel.textContent = `BUTTON OPACITY · ${Math.round(opacity * 100)}%`;
+        });
+        gamepadEditor.appendChild(opacitySlider);""",
+)
+
+replace_once(
+    "patches/common/gamepad.js",
+    "            nwcompat.savedData.gamepad.buttonSize = parseInt(sizeSlider.value, 10);",
+    "            nwcompat.savedData.gamepad.buttonSize = parseInt(sizeSlider.value, 10);\\n            nwcompat.savedData.gamepad.opacity = Number(opacitySlider.value);",
+)
+
+
+replace_once(
+    "patches/common/gamepad.js",
     '                style: "round",',
     '                style: id === "pad-left" ? "square" : "round",',
 )
 
 replace_once(
     "patches/common/gamepad.js",
-    """        const dpadButtons = {
-            up: { index: 12, label: "" },
-            down: { index: 13, label: "" },
-            left: { index: 14, label: "" },
-            right: { index: 15, label: "" },
-        };""",
-    """        const dpadButtons = {
-            up: { index: 12, label: "↑" },
-            down: { index: 13, label: "↓" },
-            left: { index: 14, label: "←" },
-            right: { index: 15, label: "→" },
-        };""",
-)
-
-
-replace_once(
-    "patches/common/gamepad.js",
     '        makeTrigger("trigger-right", { x: "right", y: "top" }, "RB", 5);',
     '''        makeTrigger("trigger-right", { x: "right", y: "top" }, "RB", 5);
-
-        const fpsIndicator = document.createElement("div");
-        fpsIndicator.className = "fps-indicator";
-        fpsIndicator.textContent = "FPS --";
-        gamepadRoot.appendChild(fpsIndicator);
-
-        // Count actual Pixi renderer submissions rather than display refresh rate.
-        const renderer = Graphics._renderer;
-        if (renderer && typeof renderer.render === "function") {
-            const originalRender = renderer.render.bind(renderer);
-            let renderedFrames = 0;
-            let lastSampleTime = performance.now();
-            renderer.render = function (...args) {
-                renderedFrames += 1;
-                const now = performance.now();
-                const elapsed = now - lastSampleTime;
-                if (elapsed >= 1000) {
-                    fpsIndicator.textContent = "FPS " + Math.round(renderedFrames * 1000 / elapsed);
-                    renderedFrames = 0;
-                    lastSampleTime = now;
-                }
-                return originalRender(...args);
-            };
-        }
 
         const visibilityToggle = document.createElement("button");
         visibilityToggle.className = "controls-visibility";
@@ -294,7 +297,8 @@ css.write_text(source, encoding="utf-8")
 retro_css = """
 .nwcompat-gamepad {
     --nwcompat-gamepad-button-size: 60px;
-    --retro-fill: rgba(35, 38, 44, 0.82);
+    --retro-opacity: 0.82;
+    --retro-fill: rgba(35, 38, 44, var(--retro-opacity));
     --retro-edge: rgba(224, 226, 230, 0.78);
     --retro-text: #e5e6e8;
 }
@@ -324,20 +328,6 @@ retro_css = """
     background: rgba(42,45,51,.86);
 }
 .nwcompat-gamepad #pad-left .button { font-size: 145%; }
-.nwcompat-gamepad #pad-left #left,
-.nwcompat-gamepad #pad-left #right {
-    position: relative;
-    top: -3px;
-    line-height: 1;
-}
-.nwcompat-gamepad .fps-indicator {
-    position: absolute; top: 12px; left: 12px;
-    padding: 5px 8px; color: rgba(235,237,240,.78);
-    background: rgba(24,26,30,.48);
-    border: 1px solid rgba(220,223,228,.25);
-    border-radius: 5px; font: 11px/1 monospace;
-    letter-spacing: .04em; pointer-events: none;
-}
 .nwcompat-gamepad .controls-visibility {
     position: absolute; right: 12px; bottom: 12px;
     width: 34px; height: 34px; display: grid;
