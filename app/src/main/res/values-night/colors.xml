@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="app_background">#0A0A0C</color>
+    <color name="app_surface">#16161D</color>
+    <color name="app_text_primary">#F2F2F5</color>
+    <color name="app_text_secondary">#9494A3</color>
+    <color name="app_accent">#FF2A55</color>
+    <color name="app_outline">#3A3A4A</color>
+    <color name="app_header_background">#16161D</color>
+    <color name="app_header_text">#F2F2F5</color>
+    <color name="app_header_muted">#9494A3</color>
+    <color name="achievement_unlocked">#FACC15</color>
+    <color name="achievement_locked">#3B82F6</color>
+</resources>
