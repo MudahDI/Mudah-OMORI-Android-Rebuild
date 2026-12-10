@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">OMORI</string>
+    <string name="app_name">OMORI Android</string>
 
     <string name="preference_key">key</string>
     <string name="preference_directory">directory</string>
