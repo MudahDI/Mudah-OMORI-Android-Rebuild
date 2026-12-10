@@ -877,29 +877,29 @@ css.write_text(css.read_text(encoding="utf-8") + """
 """, encoding="utf-8")
 
 
-// Build 49: adjustable grid spacing and matching snap distance.
+# Build 49: adjustable grid spacing and matching snap distance.
 replace_once(
     "patches/common/gamepad.js",
     "            const step = 32;",
-    "            const step = Math.max(12, Number(window.nwcompatGridSize) || 32);",
+    "            const step = Math.max(16, Math.min(96, Number(window.nwcompatGridSize) || 32));",
 )
 
 replace_once(
     "patches/common/gamepad.js",
     "        const initialOpacity = nwcompat.savedData.gamepad.opacity ?? 0.82;",
-    "        const initialOpacity = nwcompat.savedData.gamepad.opacity ?? 0.82;\n        const initialGridSize = Math.min(96, Math.max(16, Number(nwcompat.savedData.gamepad.gridSize) || 32));",
+    "        const initialOpacity = nwcompat.savedData.gamepad.opacity ?? 0.82;\n        const initialGridSize = Math.max(16, Math.min(96, Number(nwcompat.savedData.gamepad.gridSize) || 32));",
 )
 
 replace_once(
     "patches/common/gamepad.js",
-    `            gridOverlay.style.setProperty("--nwcompat-grid-line", (1 / (window.devicePixelRatio || 1)) + "px");`,
-    `            gridOverlay.style.setProperty("--nwcompat-grid-line", (1 / (window.devicePixelRatio || 1)) + "px");\n            gridOverlay.style.setProperty("--nwcompat-grid-size", gridSize + "px");`,
+    '            gridOverlay.style.setProperty("--nwcompat-grid-line", (1 / (window.devicePixelRatio || 1)) + "px");',
+    '            gridOverlay.style.setProperty("--nwcompat-grid-line", (1 / (window.devicePixelRatio || 1)) + "px");\n            gridOverlay.style.setProperty("--nwcompat-grid-size", gridSize + "px");',
 )
 
 replace_once(
     "patches/common/gamepad.js",
-    "        setGridEnabled(false);\n        gridButton.addEventListener",
-    `        let gridSize = initialGridSize;
+    "        setGridEnabled(false);",
+    """        let gridSize = initialGridSize;
         window.nwcompatGridSize = gridSize;
         const gridSizeLabel = document.createElement("div");
         gridSizeLabel.className = "editor-label";
@@ -923,8 +923,7 @@ replace_once(
             nwcompat.saveData();
         });
         gamepadEditor.appendChild(gridSizeSlider);
-        setGridEnabled(false);
-        gridButton.addEventListener`,
+        setGridEnabled(false);""",
 )
 
 replace_once(
@@ -935,13 +934,8 @@ replace_once(
 
 replace_once(
     "patches/common/gamepad.js",
-    `            opacityLabel.textContent = "BUTTON OPACITY · 82%";`,
-    `            opacityLabel.textContent = "BUTTON OPACITY · 82%";
-            gridSize = 32;
-            gridSizeSlider.value = "32";
-            window.nwcompatGridSize = 32;
-            gridOverlay.style.setProperty("--nwcompat-grid-size", "32px");
-            gridSizeLabel.textContent = "GRID SIZE · 32px";`,
+    '            opacityLabel.textContent = "BUTTON OPACITY · 82%";',
+    '            opacityLabel.textContent = "BUTTON OPACITY · 82%";\n            gridSize = 32;\n            gridSizeSlider.value = "32";\n            window.nwcompatGridSize = 32;\n            gridOverlay.style.setProperty("--nwcompat-grid-size", "32px");\n            gridSizeLabel.textContent = "GRID SIZE · 32px";',
 )
 
 replace_once(
