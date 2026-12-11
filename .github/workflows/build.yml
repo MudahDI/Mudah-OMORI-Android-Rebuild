@@ -25,6 +25,11 @@ jobs:
           ref: 6e8db27355bbd07166a0833730cf85510d3a9194
           path: nwcompat
 
+      - name: Validate Android patch scripts
+        run: |
+          python -m py_compile android/patches/patch_nwcompat.py android/patches/fix_visual_enhancement.py
+          node --check android/app/src/main/assets/achievement-runtime.js
+
       - name: Apply Android rendering and touch control enhancements
         run: python android/patches/patch_nwcompat.py nwcompat
 
@@ -34,7 +39,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: latest
+          version: 10.8.0
 
       - name: Setup Node
         uses: actions/setup-node@v7
@@ -51,7 +56,7 @@ jobs:
       - name: Build nwcompat
         run: |
           cd nwcompat
-          pnpm install
+          pnpm install --frozen-lockfile
           pnpm build
 
       - name: Copy nwcompat bundle to android
