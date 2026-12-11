@@ -1,17 +1,13 @@
 package com.cafeed28.omori;
 
 import android.annotation.SuppressLint;
-import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.AssetManager;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.util.AttributeSet;
-import android.util.Log;
-import android.view.Display;
 import android.view.View;
-import android.view.Window;
 import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -19,7 +15,6 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -79,47 +74,11 @@ public class OmoWebView extends WebView {
         settings.setLoadsImagesAutomatically(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
 
-        if (context instanceof Activity) {
-            Activity activity = (Activity) context;
-            Window window = activity.getWindow();
-            int refreshRate = Integer.parseInt(preferences.getString(
-                    context.getString(R.string.preference_refresh_rate), "60"));
-            if (refreshRate > 0) setFrameRate(window, refreshRate);
-        } else {
-            Debug.i().log(Log.ERROR, "failed to set frame rate, isAttachedToWindow() == false, how?");
-            Toast.makeText(getContext(), "Failed to set frame rate, view logs for details", Toast.LENGTH_LONG).show();
-        }
     }
 
     public void start() {
         var url = new Uri.Builder().scheme("http").authority("game").appendPath("index.html").build().toString();
         loadUrl(url);
-    }
-
-    private void setFrameRate(Window window, int frameRate) {
-        Display display = window.getWindowManager().getDefaultDisplay();
-        if (Math.floor(display.getRefreshRate()) == frameRate) return;
-
-        Display.Mode currentMode = display.getMode();
-        Debug.i().log(Log.INFO, "current mode: %s", currentMode);
-        Display.Mode targetMode = null;
-        for (Display.Mode mode : display.getSupportedModes()) {
-            Debug.i().log(Log.INFO, "mode: %s", mode.toString());
-            boolean sameResolutionMode = currentMode.getPhysicalWidth() == mode.getPhysicalWidth()
-                    && currentMode.getPhysicalHeight() == mode.getPhysicalHeight();
-            if (sameResolutionMode && Math.floor(mode.getRefreshRate()) == frameRate) {
-                targetMode = mode;
-                break;
-            }
-        }
-        if (targetMode != null) {
-            Debug.i().log(Log.INFO, "targetMode(%d): %s", targetMode.getModeId(), targetMode);
-            var attributes = window.getAttributes();
-            attributes.preferredRefreshRate = targetMode.getRefreshRate();
-            window.setAttributes(attributes);
-        } else {
-            Debug.i().log(Log.WARN, "requested refresh rate %d Hz is not supported; using system default", frameRate);
-        }
     }
 
     public void eval(String format, Object... args) {
@@ -144,8 +103,9 @@ public class OmoWebView extends WebView {
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             var path = request.getUrl().getEncodedPath();
-            if (path == null) return null;
+            if (path == null || path.isEmpty()) return null;
             if (path.charAt(0) == '/') path = path.substring(1);
+            if (path.isEmpty()) return null;
             if (path.contains("%")) {
                 var decodedPath = Uri.decode(path);
                 if (!decodedPath.contains("\0")) path = decodedPath;
