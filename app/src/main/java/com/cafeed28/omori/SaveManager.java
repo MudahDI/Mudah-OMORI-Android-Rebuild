@@ -12,7 +12,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.HashSet;
+import java.util.Set;
 import java.nio.file.StandardCopyOption;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -45,14 +49,34 @@ public final class SaveManager {
         return new File(context.getFilesDir(), "save-backups");
     }
 
+    private static boolean isSafeSaveDirectory(File source) {
+        if (source == null) return false;
+        try {
+            Path savePath = source.toPath().toAbsolutePath().normalize();
+            Path gameRoot = source.getParentFile().toPath().toRealPath();
+            if (Files.isSymbolicLink(savePath)) return false;
+            if (!Files.exists(savePath, LinkOption.NOFOLLOW_LINKS)) {
+                return savePath.getParent() != null && savePath.getParent().toRealPath().equals(gameRoot);
+            }
+            if (!Files.isDirectory(savePath, LinkOption.NOFOLLOW_LINKS)) return false;
+            Path realSave = savePath.toRealPath();
+            return realSave.getParent() != null && realSave.getParent().equals(gameRoot);
+        } catch (IOException | RuntimeException ignored) {
+            return false;
+        }
+    }
+
     public static boolean hasSaveData(Context context) {
         File directory = saveDirectory(context);
-        if (directory == null || !directory.isDirectory()) return false;
+        if (directory == null || !isSafeSaveDirectory(directory) || !directory.isDirectory()) return false;
         File[] files = directory.listFiles();
         if (files == null) return false;
         for (File file : files) {
-            if (file.isFile() && !NWCOMPAT_CONFIG.equals(file.getName())) return true;
-            if (file.isDirectory() && containsGameSave(file)) return true;
+            Path path = file.toPath();
+            if (Files.isSymbolicLink(path)) continue;
+            if (Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
+                    && !NWCOMPAT_CONFIG.equals(file.getName())) return true;
+            if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS) && containsGameSave(file)) return true;
         }
         return false;
     }
@@ -61,8 +85,11 @@ public final class SaveManager {
         File[] files = directory.listFiles();
         if (files == null) return false;
         for (File file : files) {
-            if (file.isFile() && !NWCOMPAT_CONFIG.equals(file.getName())) return true;
-            if (file.isDirectory() && containsGameSave(file)) return true;
+            Path path = file.toPath();
+            if (Files.isSymbolicLink(path)) continue;
+            if (Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
+                    && !NWCOMPAT_CONFIG.equals(file.getName())) return true;
+            if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS) && containsGameSave(file)) return true;
         }
         return false;
     }
@@ -70,14 +97,17 @@ public final class SaveManager {
     public static File createBackup(Context context, String reason) throws IOException {
         File source = saveDirectory(context);
         if (source == null || !source.isDirectory()) return null;
+        if (!isSafeSaveDirectory(source)) throw new IOException("Save directory is outside the selected game folder or is a symbolic link");
 
         List<Path> files = new ArrayList<>();
         try (java.util.stream.Stream<Path> stream = Files.walk(source.toPath())) {
-            stream.filter(Files::isRegularFile)
+            stream.filter(path -> !Files.isSymbolicLink(path))
+                    .filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
                     .filter(path -> !NWCOMPAT_CONFIG.equals(path.getFileName().toString()))
                     .forEach(files::add);
         }
         if (files.isEmpty()) return null;
+        if (files.size() > 10000) throw new IOException("Save directory contains too many files to back up");
 
         File directory = backupDirectory(context);
         if (!directory.exists() && !directory.mkdirs()) {
@@ -89,8 +119,14 @@ public final class SaveManager {
         File destination = new File(directory, timestamp + "-" + safeReason + ".zip");
         File temporary = new File(directory, destination.getName() + ".part");
 
+        long totalBytes = 0;
         try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(temporary))) {
             for (Path path : files) {
+                long fileSize = Files.size(path);
+                if (fileSize > MAX_RESTORE_BYTES || totalBytes + fileSize > MAX_RESTORE_BYTES) {
+                    throw new IOException("Save data exceeds the 512 MB backup limit");
+                }
+                totalBytes += fileSize;
                 String entryName = source.toPath().relativize(path).toString().replace(File.separatorChar, '/');
                 zip.putNextEntry(new ZipEntry(entryName));
                 try (InputStream input = Files.newInputStream(path)) {
@@ -134,6 +170,7 @@ public final class SaveManager {
 
         File saveDir = saveDirectory(context);
         if (saveDir == null) throw new IOException("Game directory is not configured");
+        if (!isSafeSaveDirectory(saveDir)) throw new IOException("Save directory is outside the selected game folder or is a symbolic link");
 
         File staging = new File(backupDir, "restore-stage-" + System.nanoTime());
         if (!staging.mkdirs()) throw new IOException("Cannot create restore staging directory");
@@ -173,18 +210,33 @@ public final class SaveManager {
     private static void extractValidated(File archive, File destination) throws IOException {
         long totalBytes = 0;
         int extractedFiles = 0;
+        int entryCount = 0;
+        Set<String> seenPaths = new HashSet<>();
         Path root = destination.getCanonicalFile().toPath();
         try (ZipFile zip = new ZipFile(archive)) {
             java.util.Enumeration<? extends ZipEntry> entries = zip.entries();
             while (entries.hasMoreElements()) {
                 ZipEntry entry = entries.nextElement();
+                if (++entryCount > 10000) throw new IOException("Backup contains too many entries");
                 String name = entry.getName().replace('\\', '/');
                 if (MANIFEST.equals(name)) continue;
-                if (name.isEmpty() || name.startsWith("/") || name.contains("../") || name.equals("..")
+                if (name.isEmpty() || name.indexOf('\0') >= 0 || name.startsWith("/")
+                        || name.matches("^[A-Za-z]:.*")
                         || NWCOMPAT_CONFIG.equals(new File(name).getName())) {
                     throw new IOException("Unsafe or unsupported backup entry");
                 }
-                Path target = root.resolve(name).normalize();
+                Path relative;
+                try {
+                    relative = Paths.get(name).normalize();
+                } catch (RuntimeException invalidPath) {
+                    throw new IOException("Invalid backup entry path", invalidPath);
+                }
+                if (relative.isAbsolute() || relative.startsWith("..")) {
+                    throw new IOException("Backup path traversal detected");
+                }
+                String normalizedName = relative.toString();
+                if (!seenPaths.add(normalizedName)) throw new IOException("Backup contains duplicate paths");
+                Path target = root.resolve(relative).normalize();
                 if (!target.startsWith(root)) throw new IOException("Backup path traversal detected");
                 if (entry.isDirectory()) {
                     Files.createDirectories(target);
@@ -213,7 +265,9 @@ public final class SaveManager {
         File[] children = directory.listFiles();
         if (children == null) return;
         for (File child : children) {
-            if (child.isFile() && NWCOMPAT_CONFIG.equals(child.getName())) continue;
+            if (!Files.isSymbolicLink(child.toPath())
+                    && Files.isRegularFile(child.toPath(), LinkOption.NOFOLLOW_LINKS)
+                    && NWCOMPAT_CONFIG.equals(child.getName())) continue;
             deleteTree(child);
         }
     }
@@ -221,9 +275,10 @@ public final class SaveManager {
     private static void copyTree(File source, File destination) throws IOException {
         try (java.util.stream.Stream<Path> stream = Files.walk(source.toPath())) {
             for (Path path : (Iterable<Path>) stream::iterator) {
+                if (Files.isSymbolicLink(path)) throw new IOException("Symbolic links are not allowed in save backups");
                 Path relative = source.toPath().relativize(path);
                 Path target = destination.toPath().resolve(relative.toString());
-                if (Files.isDirectory(path)) Files.createDirectories(target);
+                if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) Files.createDirectories(target);
                 else {
                     Files.createDirectories(target.getParent());
                     Files.copy(path, target, StandardCopyOption.REPLACE_EXISTING);
@@ -241,12 +296,17 @@ public final class SaveManager {
     }
 
     private static void deleteTree(File file) throws IOException {
-        if (file == null || !file.exists()) return;
-        if (file.isDirectory()) {
+        if (file == null) return;
+        Path path = file.toPath();
+        if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return;
+        // Never follow a symbolic link while clearing a save or staging directory.
+        if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
             File[] children = file.listFiles();
-            if (children != null) for (File child : children) deleteTree(child);
+            if (children != null) {
+                for (File child : children) deleteTree(child);
+            }
         }
-        Files.deleteIfExists(file.toPath());
+        Files.deleteIfExists(path);
     }
 
     private static void copy(InputStream input, OutputStream output) throws IOException {

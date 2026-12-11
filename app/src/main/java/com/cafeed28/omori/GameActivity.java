@@ -170,18 +170,29 @@ public class GameActivity extends Activity {
             mSessionStartedAt = 0L;
         }
         AchievementManager.sessionEnded(this, mAccumulatedSessionMs);
-        if (mWebView != null) {
-            try {
-                ViewGroup contentView = (ViewGroup) mWebView.getParent();
-                contentView.removeView(mWebView);
+        mAchievementHandler.removeCallbacksAndMessages(null);
+        if (mAchievementBanner != null) {
+            android.view.ViewParent bannerParent = mAchievementBanner.getParent();
+            if (bannerParent instanceof ViewGroup) ((ViewGroup) bannerParent).removeView(mAchievementBanner);
+            mAchievementBanner = null;
+        }
+        if (mMenuDialog != null && mMenuDialog.isShowing()) mMenuDialog.dismiss();
+        if (mQuitDialog != null && mQuitDialog.isShowing()) mQuitDialog.dismiss();
 
-                // causes "Renderer process crash detected (code -1)"
-                // chatgpt says it is normal when we're calling destroy
-                // i didn't found any proof of it in documentation or elsewhere
-                mWebView.destroy();
-                mWebView = null;
+        if (mWebView != null) {
+            OmoWebView webView = mWebView;
+            mWebView = null;
+            try {
+                android.view.ViewParent parent = webView.getParent();
+                if (parent instanceof ViewGroup) ((ViewGroup) parent).removeView(webView);
+                webView.stopLoading();
+                webView.removeJavascriptInterface(NwCompat.INTERFACE);
+                webView.removeJavascriptInterface("omoriAchievements");
+                webView.setWebChromeClient(null);
+                webView.setWebViewClient(null);
+                webView.destroy();
             } catch (Exception e) {
-                e.printStackTrace();
+                Debug.i().log(android.util.Log.ERROR, "WebView cleanup failed: %s", e.toString());
             }
         }
 

@@ -8,6 +8,12 @@ import androidx.preference.PreferenceManager;
 public class OmoApplication extends Application {
     private SharedPreferences preferences;
 
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        new Debug(getFilesDir().getAbsolutePath());
+    }
+
     public SharedPreferences getPreferences() {
         if (preferences == null) {
             preferences = PreferenceManager.getDefaultSharedPreferences(this);

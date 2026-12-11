@@ -1,5 +1,9 @@
 name: Build
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
@@ -25,6 +29,11 @@ jobs:
           ref: 6e8db27355bbd07166a0833730cf85510d3a9194
           path: nwcompat
 
+      - name: Validate Android patch scripts
+        run: |
+          python -m py_compile android/patches/patch_nwcompat.py android/patches/fix_visual_enhancement.py
+          node --check android/app/src/main/assets/achievement-runtime.js
+
       - name: Apply Android rendering and touch control enhancements
         run: python android/patches/patch_nwcompat.py nwcompat
 
@@ -34,7 +43,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: latest
+          version: 10.8.0
 
       - name: Setup Node
         uses: actions/setup-node@v7
@@ -51,7 +60,7 @@ jobs:
       - name: Build nwcompat
         run: |
           cd nwcompat
-          pnpm install
+          pnpm install --frozen-lockfile
           pnpm build
 
       - name: Copy nwcompat bundle to android
@@ -64,6 +73,31 @@ jobs:
           cp nwcompat/index-oneloader.html android/app/src/main/assets
           cp nwcompat/nwcompat-loader-oneloader.js android/app/src/main/assets
           cp nwcompat/dist/* android/app/src/main/assets
+
+      - name: Run Android lint
+        run: |
+          cd android
+          for attempt in 1 2 3; do
+            if ./gradlew lintDebug --no-configuration-cache --no-daemon > lint.log 2>&1; then
+              cat lint.log
+              exit 0
+            fi
+            cat lint.log
+            if ! grep -q "status code 429" lint.log || [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "Maven Central rate limit; retrying lint in $((attempt * 20)) seconds..."
+            sleep $((attempt * 20))
+          done
+          exit 1
+
+      - name: Upload Android lint report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-lint-report
+          path: android/app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
 
       - name: Build unsigned debug apk
         run: |

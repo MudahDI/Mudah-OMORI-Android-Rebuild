@@ -8,6 +8,7 @@ import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -21,6 +22,11 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import android.util.LruCache;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +35,13 @@ public class ScreenshotGalleryActivity extends Activity {
     private final List<Uri> images = new ArrayList<>();
     private GridView grid;
     private TextView empty;
+    private final ExecutorService imageExecutor = Executors.newFixedThreadPool(2);
+    private final LruCache<String, Bitmap> thumbnailCache =
+            new LruCache<String, Bitmap>((int) Math.max(1024, Runtime.getRuntime().maxMemory() / 8192)) {
+                @Override protected int sizeOf(String key, Bitmap value) {
+                    return Math.max(1, value.getByteCount() / 1024);
+                }
+            };
 
     private int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
@@ -55,14 +68,14 @@ public class ScreenshotGalleryActivity extends Activity {
         eyebrow.setTextColor(getColor(R.color.app_accent));
         eyebrow.setTextSize(11);
         eyebrow.setLetterSpacing(0.12f);
-        eyebrow.setTypeface(null, 1);
+        eyebrow.setTypeface(null, Typeface.BOLD);
         page.addView(eyebrow);
 
         TextView title = new TextView(this);
         title.setText("Screenshot Gallery");
         title.setTextColor(getColor(R.color.app_text_primary));
         title.setTextSize(26);
-        title.setTypeface(null, 1);
+        title.setTypeface(null, Typeface.BOLD);
         title.setPadding(0, dp(5), 0, dp(3));
         page.addView(title);
 
@@ -130,19 +143,54 @@ public class ScreenshotGalleryActivity extends Activity {
     }
 
     private Bitmap thumbnail(Uri uri) {
-        try (InputStream input = getContentResolver().openInputStream(uri)) {
+        return decodeSampled(uri, dp(300), dp(300));
+    }
+
+    private Bitmap decodeSampled(Uri uri, int maxWidth, int maxHeight) {
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            try (InputStream input = getContentResolver().openInputStream(uri)) {
+                if (input == null) return null;
+                BitmapFactory.decodeStream(input, null, bounds);
+            }
+            int sample = 1;
+            while (bounds.outWidth / (sample * 2) >= maxWidth
+                    || bounds.outHeight / (sample * 2) >= maxHeight) {
+                sample *= 2;
+            }
             BitmapFactory.Options options = new BitmapFactory.Options();
-            options.inSampleSize = 4;
-            return BitmapFactory.decodeStream(input, null, options);
-        } catch (Exception ignored) { return null; }
+            options.inSampleSize = sample;
+            options.inPreferredConfig = Bitmap.Config.RGB_565;
+            try (InputStream input = getContentResolver().openInputStream(uri)) {
+                return input == null ? null : BitmapFactory.decodeStream(input, null, options);
+            }
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     private void showPreview(int position) {
+        Uri uri = images.get(position);
         ImageView image = new ImageView(this);
         image.setAdjustViewBounds(true);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        image.setImageURI(images.get(position));
+        image.setMinimumWidth(dp(240));
+        image.setMinimumHeight(dp(180));
+        image.setTag(uri.toString());
         new AlertDialog.Builder(this).setView(image).setPositiveButton("Close", null).show();
+
+        int maxWidth = Math.max(480, getResources().getDisplayMetrics().widthPixels);
+        int maxHeight = Math.max(480, getResources().getDisplayMetrics().heightPixels);
+        imageExecutor.execute(() -> {
+            Bitmap bitmap = decodeSampled(uri, maxWidth, maxHeight);
+            runOnUiThread(() -> {
+                if (bitmap != null && !isFinishing() && !isDestroyed()
+                        && uri.toString().equals(image.getTag())) {
+                    image.setImageBitmap(bitmap);
+                }
+            });
+        });
     }
 
     private void showActions(int position) {
@@ -168,6 +216,13 @@ public class ScreenshotGalleryActivity extends Activity {
                 }).show();
     }
 
+    @Override
+    protected void onDestroy() {
+        imageExecutor.shutdownNow();
+        thumbnailCache.evictAll();
+        super.onDestroy();
+    }
+
     private class ImageAdapter extends BaseAdapter {
         @Override public int getCount() { return images.size(); }
         @Override public Object getItem(int position) { return images.get(position); }
@@ -178,8 +233,23 @@ public class ScreenshotGalleryActivity extends Activity {
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);
             image.setBackgroundResource(R.drawable.bg_collection_card);
             image.setPadding(dp(2), dp(2), dp(2), dp(2));
-            Bitmap bitmap = thumbnail(images.get(position));
-            image.setImageBitmap(bitmap);
+            Uri uri = images.get(position);
+            String key = uri.toString();
+            image.setTag(key);
+            Bitmap cached = thumbnailCache.get(key);
+            image.setImageBitmap(cached);
+            if (cached == null) {
+                image.setImageDrawable(null);
+                imageExecutor.execute(() -> {
+                    Bitmap decoded = thumbnail(uri);
+                    if (decoded != null) thumbnailCache.put(key, decoded);
+                    runOnUiThread(() -> {
+                        if (!isFinishing() && !isDestroyed() && key.equals(image.getTag())) {
+                            image.setImageBitmap(decoded);
+                        }
+                    });
+                });
+            }
             return image;
         }
     }

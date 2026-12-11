@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Paths;
+import java.util.Locale;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -43,7 +44,7 @@ public class NwCompatPathHandler {
         int lastIndexOf = path.lastIndexOf(".");
         String extension = "";
         if (lastIndexOf != -1) {
-            extension = path.substring(lastIndexOf + 1).toLowerCase();
+            extension = path.substring(lastIndexOf + 1).toLowerCase(Locale.ROOT);
         }
 
         return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
@@ -80,14 +81,7 @@ public class NwCompatPathHandler {
         InputStream is = null;
 
         if (BuildConfig.DEBUG) {
-            try {
-                is = Files.newInputStream(Paths.get(mDirectory, "assets", path));
-            } catch (IOException e) {
-                if (!(e instanceof NoSuchFileException)) {
-                    Debug.i().log(Log.ERROR, e.toString());
-                    e.printStackTrace();
-                }
-            }
+            is = handleGame(Paths.get("assets", path).toString());
         }
 
         if (is == null) {

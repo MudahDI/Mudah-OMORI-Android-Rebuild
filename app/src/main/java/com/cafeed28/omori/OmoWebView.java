@@ -7,6 +7,7 @@ import android.content.res.AssetManager;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.util.AttributeSet;
+import android.util.Log;
 import android.view.View;
 import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
@@ -20,6 +21,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.Locale;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 
@@ -94,15 +96,38 @@ public class OmoWebView extends WebView {
 
     private class ViewClient extends WebViewClient {
         private final NwCompatPathHandler mPathHandler = new NwCompatPathHandler(mAssets, mGameDirectory);
+        private boolean isGameOrigin(Uri uri) {
+            return uri != null && "http".equalsIgnoreCase(uri.getScheme())
+                    && "game".equalsIgnoreCase(uri.getHost());
+        }
+
+        private WebResourceResponse blockedResponse() {
+            return new WebResourceResponse("text/plain", "UTF-8",
+                    new ByteArrayInputStream(new byte[0]));
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            Uri uri = request.getUrl();
+            if (isGameOrigin(uri) || "about".equalsIgnoreCase(uri.getScheme())) return false;
+            Debug.i().log(Log.WARN, "blocked external WebView navigation: %s", uri);
+            return true;
+        }
+
         @Override
         public void onPageFinished(WebView view, String url) {
             super.onPageFinished(view, url);
-            if (url != null && url.startsWith("http://game/")) injectAchievementRuntime();
+            if (url != null && isGameOrigin(Uri.parse(url))) injectAchievementRuntime();
         }
 
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-            var path = request.getUrl().getEncodedPath();
+            Uri uri = request.getUrl();
+            // The JavaScript bridges are trusted only by the local game origin.
+            // Never let a remote frame or subresource share access to those bridges.
+            if (!isGameOrigin(uri)) return blockedResponse();
+
+            var path = uri.getEncodedPath();
             if (path == null || path.isEmpty()) return null;
             if (path.charAt(0) == '/') path = path.substring(1);
             if (path.isEmpty()) return null;

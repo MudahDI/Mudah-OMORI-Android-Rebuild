@@ -6,6 +6,7 @@ import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.provider.DocumentsContract;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -27,8 +28,10 @@ import androidx.preference.PreferenceManager;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
 
@@ -79,17 +82,33 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
         mOpenDocumentTree = registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), uri -> {
             if (uri == null) return;
-            var uriPath = uri.getPath();
-            if (uriPath == null) return;
-            String[] pathSections = uriPath.split(":");
-            Debug.i().log(Log.INFO, "selected directory: %s", uriPath);
-            String directory = Environment.getExternalStorageDirectory().getPath() + "/" + pathSections[pathSections.length - 1];
-            if (!Files.exists(Paths.get(directory, "index.html"))) {
-                Toast.makeText(context, "Selected directory is not a game directory (index.html not found)", Toast.LENGTH_LONG).show();
-                return;
+            try {
+                if (!"com.android.externalstorage.documents".equals(uri.getAuthority())) {
+                    Toast.makeText(context, "Choose a folder from device storage, not a cloud provider.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                String documentId = DocumentsContract.getTreeDocumentId(uri);
+                int separator = documentId.indexOf(':');
+                if (separator <= 0) throw new IOException("Unsupported storage folder URI");
+                String volumeId = documentId.substring(0, separator);
+                String relativePath = documentId.substring(separator + 1);
+                File volumeRoot = "primary".equalsIgnoreCase(volumeId)
+                        ? Environment.getExternalStorageDirectory()
+                        : new File("/storage", volumeId);
+                Path root = volumeRoot.getCanonicalFile().toPath();
+                Path selected = root.resolve(relativePath).normalize();
+                if (!selected.startsWith(root)) throw new IOException("Selected folder is outside the storage volume");
+                String directory = selected.toFile().getCanonicalPath();
+                if (!Files.isRegularFile(Paths.get(directory, "index.html"))) {
+                    Toast.makeText(context, "Selected directory is not a game directory (index.html not found)", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                Debug.i().log(Log.INFO, "selected game directory: %s", directory);
+                mPreferences.edit().putString(PREFERENCE_DIRECTORY, directory).apply();
+                updatePreferences(mPreferences);
+            } catch (Exception error) {
+                Toast.makeText(context, "Could not use selected folder: " + error.getMessage(), Toast.LENGTH_LONG).show();
             }
-            mPreferences.edit().putString(PREFERENCE_DIRECTORY, directory).apply();
-            updatePreferences(mPreferences);
         });
 
         mRequestPermission = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
@@ -181,13 +200,17 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         directoryPreference.setSummary(String.format("Current: %s", preferences.getString(PREFERENCE_DIRECTORY, "not set")));
         String gameDirectory = preferences.getString(PREFERENCE_DIRECTORY, null);
         boolean hasDirectory = gameDirectory != null && !gameDirectory.isEmpty();
+        boolean validGameDirectory = hasDirectory && isValidGameDirectory(gameDirectory);
+        boolean oneLoaderEnabled = preferences.getBoolean(PREFERENCE_ONELOADER, false);
+        boolean oneLoaderReady = !oneLoaderEnabled || (validGameDirectory
+                && Files.isRegularFile(Paths.get(gameDirectory, "modloader", "early_loader.js")));
         boolean hasAccess = checkPermissions(mActivity);
         // Keep feature rows tappable: explain missing prerequisites when selected.
         modManagerPreference.setEnabled(true);
         saveManagerPreference.setEnabled(true);
-        modManagerPreference.setSummary(!hasDirectory ? "Tap to choose the game folder" :
+        modManagerPreference.setSummary(!validGameDirectory ? "Tap to choose a valid game folder" :
                 (!hasAccess ? "Tap to grant file access" : "Review mod folders detected by OneLoader"));
-        saveManagerPreference.setSummary(!hasDirectory ? "Tap to choose the game folder" :
+        saveManagerPreference.setSummary(!validGameDirectory ? "Tap to choose a valid game folder" :
                 (!hasAccess ? "Tap to grant file access" : "Create, review, and restore save backups"));
         if (refreshRatePreference != null) {
             String rate = preferences.getString(PREFERENCE_REFRESH_RATE, "60");
@@ -195,9 +218,10 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             if (index >= 0) refreshRatePreference.setSummary(refreshRatePreference.getEntries()[index]);
         }
         oneLoaderPreference.setEnabled(true);
-        if (!hasDirectory) oneLoaderPreference.setSummary("Tap to enable after choosing the game folder");
+        if (!validGameDirectory) oneLoaderPreference.setSummary("Choose a valid game folder first");
         else if (!hasAccess) oneLoaderPreference.setSummary("Tap to grant file access before enabling");
         else if (mPreferences.getString(PREFERENCE_KEY, "").isEmpty()) oneLoaderPreference.setSummary("Tap to enter the decryption key");
+        else if (oneLoaderEnabled && !oneLoaderReady) oneLoaderPreference.setSummary("OneLoader is enabled but its loader files were not found");
         else oneLoaderPreference.setSummary("Load compatible game mods at startup");
 
         boolean filesPermission = checkPermissions(mActivity);
@@ -218,6 +242,15 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                     .show();
             return false;
         }
+        if (!isValidGameDirectory(directory)) {
+            new AlertDialog.Builder(requireContext())
+                    .setTitle("Invalid game folder")
+                    .setMessage("The selected folder no longer contains the game's index.html file. Choose the correct game folder.")
+                    .setPositiveButton("Choose folder", (dialog, which) -> mOpenDocumentTree.launch(null))
+                    .setNegativeButton("Cancel", null)
+                    .show();
+            return false;
+        }
         if (!checkPermissions(requireContext())) {
             new AlertDialog.Builder(requireContext())
                     .setTitle("File access required")
@@ -230,13 +263,13 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (requireKey && mPreferences.getString(PREFERENCE_KEY, "").trim().isEmpty()) {
             new AlertDialog.Builder(requireContext())
                     .setTitle("Decryption key required")
-                    .setMessage("Enter the game's decryption key before enabling OneLoader or starting the game.")
-                    .setPositiveButton("Enter key", (dialog, which) -> {
-                        Preference keyPreference = findPreference(PREFERENCE_KEY);
-                        if (keyPreference != null) keyPreference.performClick();
-                    })
-                    .setNegativeButton("Cancel", null)
+                    .setMessage("Enter the game's decryption key in the Decryption key setting, then press PLAY again.")
+                    .setPositiveButton("OK", null)
                     .show();
+            return false;
+        }
+        if (requireKey && mPreferences.getBoolean(PREFERENCE_ONELOADER, false) && !isOneLoaderInstalled()) {
+            if (mOneLoaderDialog != null) mOneLoaderDialog.show();
             return false;
         }
         return true;
@@ -258,7 +291,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     }
 
     private void createManualBackup() {
-        Context appContext = requireContext().getApplicationContext();
+        Activity activity = mActivity;
+        if (activity == null) return;
+        Context appContext = activity.getApplicationContext();
         new Thread(() -> {
             File backup = null;
             String error = null;
@@ -269,13 +304,14 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             }
             final File result = backup;
             final String failure = error;
-            if (mActivity != null) mActivity.runOnUiThread(() -> {
+            activity.runOnUiThread(() -> {
+                if (mActivity != activity || activity.isFinishing() || activity.isDestroyed()) return;
                 if (failure != null) {
-                    Toast.makeText(mActivity, "Backup failed: " + failure, Toast.LENGTH_LONG).show();
+                    Toast.makeText(activity, "Backup failed: " + failure, Toast.LENGTH_LONG).show();
                 } else if (result == null) {
-                    Toast.makeText(mActivity, "No save data found yet.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(activity, "No save data found yet.", Toast.LENGTH_LONG).show();
                 } else {
-                    Toast.makeText(mActivity, "Backup created: " + result.getName(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(activity, "Backup created: " + result.getName(), Toast.LENGTH_LONG).show();
                 }
             });
         }).start();
@@ -308,7 +344,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 .setTitle("Restore save backup?")
                 .setMessage("The current game save files will be replaced. A safety backup will be created first. NWCompat settings will be preserved.\n\n" + backup.getName())
                 .setPositiveButton("Restore", (dialog, which) -> {
-                    Context appContext = requireContext().getApplicationContext();
+                    Activity activity = mActivity;
+                    if (activity == null) return;
+                    Context appContext = activity.getApplicationContext();
                     new Thread(() -> {
                         String error = null;
                         try {
@@ -317,9 +355,10 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                             error = e.getMessage();
                         }
                         final String failure = error;
-                        if (mActivity != null) mActivity.runOnUiThread(() -> {
+                        activity.runOnUiThread(() -> {
+                            if (mActivity != activity || activity.isFinishing() || activity.isDestroyed()) return;
                             String message = failure == null ? "Save backup restored. Restart the game to apply it." : "Restore failed: " + failure;
-                            Toast.makeText(mActivity, message, Toast.LENGTH_LONG).show();
+                            Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
                         });
                     }).start();
                 })
@@ -382,15 +421,28 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     public boolean canPlay(Context context, SharedPreferences preferences) {
         String directory = preferences.getString(context.getString(R.string.preference_directory), null);
         String key = preferences.getString(context.getString(R.string.preference_key), null);
-        return directory != null && !directory.isEmpty() && key != null && !key.trim().isEmpty()
+        boolean oneLoaderEnabled = preferences.getBoolean(context.getString(R.string.preference_oneloader), false);
+        boolean oneLoaderReady = !oneLoaderEnabled || (isValidGameDirectory(directory)
+                && Files.isRegularFile(Paths.get(directory, "modloader", "early_loader.js")));
+        return isValidGameDirectory(directory) && key != null && !key.trim().isEmpty() && oneLoaderReady
                 && (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
                     ? Environment.isExternalStorageManager()
                     : context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED);
     }
 
+    private boolean isValidGameDirectory(String directory) {
+        if (directory == null || directory.trim().isEmpty()) return false;
+        try {
+            return Files.isRegularFile(Paths.get(directory, "index.html"));
+        } catch (RuntimeException invalidPath) {
+            return false;
+        }
+    }
+
     private boolean isOneLoaderInstalled() {
         String directory = mPreferences.getString(PREFERENCE_DIRECTORY, null);
-        return directory != null && Files.exists(Paths.get(directory, "modloader", "early_loader.js"));
+        if (!isValidGameDirectory(directory)) return false;
+        return Files.isRegularFile(Paths.get(directory, "modloader", "early_loader.js"));
     }
 
     @Override
