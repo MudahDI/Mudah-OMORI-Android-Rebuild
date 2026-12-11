@@ -277,7 +277,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     }
 
     private void createManualBackup() {
-        Context appContext = requireContext().getApplicationContext();
+        Activity activity = mActivity;
+        if (activity == null) return;
+        Context appContext = activity.getApplicationContext();
         new Thread(() -> {
             File backup = null;
             String error = null;
@@ -288,13 +290,14 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             }
             final File result = backup;
             final String failure = error;
-            if (mActivity != null) mActivity.runOnUiThread(() -> {
+            activity.runOnUiThread(() -> {
+                if (mActivity != activity || activity.isFinishing() || activity.isDestroyed()) return;
                 if (failure != null) {
-                    Toast.makeText(mActivity, "Backup failed: " + failure, Toast.LENGTH_LONG).show();
+                    Toast.makeText(activity, "Backup failed: " + failure, Toast.LENGTH_LONG).show();
                 } else if (result == null) {
-                    Toast.makeText(mActivity, "No save data found yet.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(activity, "No save data found yet.", Toast.LENGTH_LONG).show();
                 } else {
-                    Toast.makeText(mActivity, "Backup created: " + result.getName(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(activity, "Backup created: " + result.getName(), Toast.LENGTH_LONG).show();
                 }
             });
         }).start();
@@ -327,7 +330,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 .setTitle("Restore save backup?")
                 .setMessage("The current game save files will be replaced. A safety backup will be created first. NWCompat settings will be preserved.\n\n" + backup.getName())
                 .setPositiveButton("Restore", (dialog, which) -> {
-                    Context appContext = requireContext().getApplicationContext();
+                    Activity activity = mActivity;
+                    if (activity == null) return;
+                    Context appContext = activity.getApplicationContext();
                     new Thread(() -> {
                         String error = null;
                         try {
@@ -336,9 +341,10 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                             error = e.getMessage();
                         }
                         final String failure = error;
-                        if (mActivity != null) mActivity.runOnUiThread(() -> {
+                        activity.runOnUiThread(() -> {
+                            if (mActivity != activity || activity.isFinishing() || activity.isDestroyed()) return;
                             String message = failure == null ? "Save backup restored. Restart the game to apply it." : "Restore failed: " + failure;
-                            Toast.makeText(mActivity, message, Toast.LENGTH_LONG).show();
+                            Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
                         });
                     }).start();
                 })
