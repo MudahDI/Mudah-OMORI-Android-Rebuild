@@ -43,7 +43,7 @@ public class NwCompatPathHandler {
         int lastIndexOf = path.lastIndexOf(".");
         String extension = "";
         if (lastIndexOf != -1) {
-            extension = path.substring(lastIndexOf + 1).toLowerCase();
+            extension = path.substring(lastIndexOf + 1).toLowerCase(Locale.ROOT);
         }
 
         return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
