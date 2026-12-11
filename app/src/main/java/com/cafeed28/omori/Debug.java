@@ -28,12 +28,18 @@ public class Debug {
         return mInstance;
     }
 
-    public Debug(String filesPath) throws IOException {
+    public Debug(String filesPath) {
         mInternalFileName = filesPath + "/debug.log";
-        var fileWriter = new FileWriter(mInternalFileName, true);
-        var bufferedWriter = new BufferedWriter(fileWriter);
-        mPrintWriter = new PrintWriter(bufferedWriter);
-        mPrintWriter.flush();
+        PrintWriter writer = null;
+        try {
+            var fileWriter = new FileWriter(mInternalFileName, true);
+            var bufferedWriter = new BufferedWriter(fileWriter);
+            writer = new PrintWriter(bufferedWriter);
+            writer.flush();
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to open debug log file; continuing with Logcat only", e);
+        }
+        mPrintWriter = writer;
         mInstance = this;
     }
 
@@ -72,9 +78,11 @@ public class Debug {
                 throw new IllegalArgumentException();
         }
 
-        String dateLine = String.format("[%s] %s: %s", mDateFormat.format(new Date()), levelName, logLine);
-        mPrintWriter.println(dateLine);
-        mPrintWriter.flush();
+        if (mPrintWriter != null) {
+            String dateLine = String.format("[%s] %s: %s", mDateFormat.format(new Date()), levelName, logLine);
+            mPrintWriter.println(dateLine);
+            mPrintWriter.flush();
+        }
     }
 
     public void clear(Context context, boolean internal) {
