@@ -20,7 +20,7 @@ public class Debug {
     private final DateFormat mDateFormat = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT);
     private final String mInternalFileName;
     private final String mExternalFileName = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS) + "/omori.log";
-    private final PrintWriter mPrintWriter;
+    private PrintWriter mPrintWriter;
 
     private static Debug mInstance = null;
 
@@ -30,17 +30,20 @@ public class Debug {
 
     public Debug(String filesPath) {
         mInternalFileName = filesPath + "/debug.log";
-        PrintWriter writer = null;
+        openWriter(true);
+        mInstance = this;
+    }
+
+    private void openWriter(boolean append) {
         try {
-            var fileWriter = new FileWriter(mInternalFileName, true);
+            var fileWriter = new FileWriter(mInternalFileName, append);
             var bufferedWriter = new BufferedWriter(fileWriter);
-            writer = new PrintWriter(bufferedWriter);
-            writer.flush();
+            mPrintWriter = new PrintWriter(bufferedWriter);
+            mPrintWriter.flush();
         } catch (IOException e) {
+            mPrintWriter = null;
             Log.e(TAG, "Failed to open debug log file; continuing with Logcat only", e);
         }
-        mPrintWriter = writer;
-        mInstance = this;
     }
 
     public void log(int level, String format, Object... args) {
@@ -87,11 +90,17 @@ public class Debug {
 
     public void clear(Context context, boolean internal) {
         try {
+            if (internal && mPrintWriter != null) {
+                mPrintWriter.close();
+                mPrintWriter = null;
+            }
             Files.deleteIfExists(Paths.get(internal ? mInternalFileName : mExternalFileName));
+            if (internal) openWriter(false);
         } catch (IOException e) {
             Toast.makeText(context, "Failed to clear logs, check 'adb logcat' for more info", Toast.LENGTH_LONG).show();
-            this.log(Log.ERROR, "Failed to clear logs from '%s'", mInternalFileName);
+            this.log(Log.ERROR, "Failed to clear logs from '%s'", internal ? mInternalFileName : mExternalFileName);
             e.printStackTrace();
+            if (internal && mPrintWriter == null) openWriter(true);
         }
     }
 
