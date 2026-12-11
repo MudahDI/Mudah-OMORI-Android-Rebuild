@@ -7,18 +7,7 @@
     <string name="preference_oneloader">oneloader</string>
     <string name="preference_logs">logs</string>
     <string name="preference_logs_clear">logs_clear</string>
-    <string name="preference_refresh_rate">display_refresh_rate</string>
     <string name="preference_mod_manager">mod_manager</string>
     <string name="preference_save_manager">save_manager</string>
 
-    <string-array name="refresh_rate_entries">
-        <item>System default</item>
-        <item>60 Hz (stable)</item>
-        <item>120 Hz (smoother)</item>
-    </string-array>
-    <string-array name="refresh_rate_values">
-        <item>0</item>
-        <item>60</item>
-        <item>120</item>
-    </string-array>
 </resources>

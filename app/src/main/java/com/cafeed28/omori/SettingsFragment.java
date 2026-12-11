@@ -25,7 +25,6 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
-import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceManager;
@@ -52,7 +51,6 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     public static String PREFERENCE_ONELOADER;
     public static String PREFERENCE_LOGS;
     public static String PREFERENCE_LOGS_CLEAR;
-    public static String PREFERENCE_REFRESH_RATE;
     public static String PREFERENCE_MOD_MANAGER;
     public static String PREFERENCE_SAVE_MANAGER;
 
@@ -76,7 +74,6 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         PREFERENCE_ONELOADER = getString(R.string.preference_oneloader);
         PREFERENCE_LOGS = getString(R.string.preference_logs);
         PREFERENCE_LOGS_CLEAR = getString(R.string.preference_logs_clear);
-        PREFERENCE_REFRESH_RATE = getString(R.string.preference_refresh_rate);
         PREFERENCE_MOD_MANAGER = getString(R.string.preference_mod_manager);
         PREFERENCE_SAVE_MANAGER = getString(R.string.preference_save_manager);
 
@@ -260,7 +257,6 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         Preference logsClearPreference = findPreference(PREFERENCE_LOGS_CLEAR);
         Preference modManagerPreference = findPreference(PREFERENCE_MOD_MANAGER);
         Preference saveManagerPreference = findPreference(PREFERENCE_SAVE_MANAGER);
-        ListPreference refreshRatePreference = findPreference(PREFERENCE_REFRESH_RATE);
         if (directoryPreference == null || oneLoaderPreference == null || logsPreference == null
                 || logsClearPreference == null || modManagerPreference == null || saveManagerPreference == null) return;
 
@@ -275,11 +271,6 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 (!hasAccess ? "Tap to grant file access" : "Review mod folders detected by OneLoader"));
         saveManagerPreference.setSummary(!hasDirectory ? "Tap to choose the game folder" :
                 (!hasAccess ? "Tap to grant file access" : "Create, review, and restore save backups"));
-        if (refreshRatePreference != null) {
-            String rate = preferences.getString(PREFERENCE_REFRESH_RATE, "60");
-            int index = refreshRatePreference.findIndexOfValue(rate);
-            if (index >= 0) refreshRatePreference.setSummary(refreshRatePreference.getEntries()[index]);
-        }
         oneLoaderPreference.setEnabled(true);
         if (!hasDirectory) oneLoaderPreference.setSummary("Tap to enable after choosing the game folder");
         else if (!hasAccess) oneLoaderPreference.setSummary("Tap to grant file access before enabling");

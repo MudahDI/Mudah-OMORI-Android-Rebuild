@@ -47,6 +47,7 @@ public final class GameCompatibility {
         Window window = activity.getWindow();
         WindowManager.LayoutParams attributes = window.getAttributes();
         if (targetRate <= 0) {
+            attributes.preferredRefreshRate = 0f;
             attributes.preferredDisplayModeId = 0;
             window.setAttributes(attributes);
             return;
@@ -69,8 +70,10 @@ public final class GameCompatibility {
             }
         }
 
-        // Do not silently select a very different refresh rate if the requested
-        // mode is unavailable on this display.
+        // Ask Android for 60 Hz through both the preferred mode ID and the
+        // legacy preferred refresh-rate hint. The WebView frame loop is capped
+        // separately by the early NWCompat requestAnimationFrame shim.
+        attributes.preferredRefreshRate = targetRate;
         if (bestMode != null && bestDifference <= 2.0f) {
             attributes.preferredDisplayModeId = bestMode.getModeId();
         } else {
