@@ -80,14 +80,7 @@ public class NwCompatPathHandler {
         InputStream is = null;
 
         if (BuildConfig.DEBUG) {
-            try {
-                is = Files.newInputStream(Paths.get(mDirectory, "assets", path));
-            } catch (IOException e) {
-                if (!(e instanceof NoSuchFileException)) {
-                    Debug.i().log(Log.ERROR, e.toString());
-                    e.printStackTrace();
-                }
-            }
+            is = handleGame(Paths.get("assets", path).toString());
         }
 
         if (is == null) {
