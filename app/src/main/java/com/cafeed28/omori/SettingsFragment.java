@@ -263,12 +263,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (requireKey && mPreferences.getString(PREFERENCE_KEY, "").trim().isEmpty()) {
             new AlertDialog.Builder(requireContext())
                     .setTitle("Decryption key required")
-                    .setMessage("Enter the game's decryption key before enabling OneLoader or starting the game.")
-                    .setPositiveButton("Enter key", (dialog, which) -> {
-                        Preference keyPreference = findPreference(PREFERENCE_KEY);
-                        if (keyPreference != null) keyPreference.performClick();
-                    })
-                    .setNegativeButton("Cancel", null)
+                    .setMessage("Enter the game's decryption key in the Decryption key setting, then press PLAY again.")
+                    .setPositiveButton("OK", null)
                     .show();
             return false;
         }
