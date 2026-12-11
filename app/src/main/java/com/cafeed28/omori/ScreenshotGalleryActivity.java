@@ -155,7 +155,7 @@ public class ScreenshotGalleryActivity extends Activity {
             }
             int sample = 1;
             while (bounds.outWidth / (sample * 2) >= maxWidth
-                    && bounds.outHeight / (sample * 2) >= maxHeight) {
+                    || bounds.outHeight / (sample * 2) >= maxHeight) {
                 sample *= 2;
             }
             BitmapFactory.Options options = new BitmapFactory.Options();
