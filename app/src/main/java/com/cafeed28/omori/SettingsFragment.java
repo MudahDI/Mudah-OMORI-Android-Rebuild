@@ -6,6 +6,7 @@ import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.provider.DocumentsContract;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -29,6 +30,7 @@ import org.json.JSONObject;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
 
@@ -79,17 +81,33 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
         mOpenDocumentTree = registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), uri -> {
             if (uri == null) return;
-            var uriPath = uri.getPath();
-            if (uriPath == null) return;
-            String[] pathSections = uriPath.split(":");
-            Debug.i().log(Log.INFO, "selected directory: %s", uriPath);
-            String directory = Environment.getExternalStorageDirectory().getPath() + "/" + pathSections[pathSections.length - 1];
-            if (!Files.exists(Paths.get(directory, "index.html"))) {
-                Toast.makeText(context, "Selected directory is not a game directory (index.html not found)", Toast.LENGTH_LONG).show();
-                return;
+            try {
+                if (!"com.android.externalstorage.documents".equals(uri.getAuthority())) {
+                    Toast.makeText(context, "Choose a folder from device storage, not a cloud provider.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                String documentId = DocumentsContract.getTreeDocumentId(uri);
+                int separator = documentId.indexOf(':');
+                if (separator <= 0) throw new IOException("Unsupported storage folder URI");
+                String volumeId = documentId.substring(0, separator);
+                String relativePath = documentId.substring(separator + 1);
+                File volumeRoot = "primary".equalsIgnoreCase(volumeId)
+                        ? Environment.getExternalStorageDirectory()
+                        : new File("/storage", volumeId);
+                Path root = volumeRoot.getCanonicalFile().toPath();
+                Path selected = root.resolve(relativePath).normalize();
+                if (!selected.startsWith(root)) throw new IOException("Selected folder is outside the storage volume");
+                String directory = selected.toFile().getCanonicalPath();
+                if (!Files.isRegularFile(Paths.get(directory, "index.html"))) {
+                    Toast.makeText(context, "Selected directory is not a game directory (index.html not found)", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                Debug.i().log(Log.INFO, "selected game directory: %s", directory);
+                mPreferences.edit().putString(PREFERENCE_DIRECTORY, directory).apply();
+                updatePreferences(mPreferences);
+            } catch (Exception error) {
+                Toast.makeText(context, "Could not use selected folder: " + error.getMessage(), Toast.LENGTH_LONG).show();
             }
-            mPreferences.edit().putString(PREFERENCE_DIRECTORY, directory).apply();
-            updatePreferences(mPreferences);
         });
 
         mRequestPermission = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
