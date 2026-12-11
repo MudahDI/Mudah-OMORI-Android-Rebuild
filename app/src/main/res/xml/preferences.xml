@@ -37,7 +37,7 @@
             android:entryValues="@array/refresh_rate_values"
             android:key="@string/preference_refresh_rate"
             android:title="Display refresh rate"
-            android:summary="Choose the screen refresh rate used by the launcher" />
+            android:summary="Choose the preferred screen refresh rate while playing. This is not a hard FPS cap." />
         <Preference
             android:selectable="false"
             android:title="Touch controls"
