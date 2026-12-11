@@ -71,7 +71,6 @@ jobs:
           cp nwcompat/dist/* android/app/src/main/assets
 
       - name: Run Android lint
-        continue-on-error: true
         run: |
           cd android
           ./gradlew lintDebug --no-configuration-cache --no-daemon
