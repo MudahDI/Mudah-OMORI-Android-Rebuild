@@ -27,6 +27,9 @@ jobs:
       - name: Apply Android rendering and touch control enhancements
         run: python android/patches/patch_nwcompat.py nwcompat
 
+      - name: Fix Visual Enhancement overlay hit testing
+        run: python android/patches/fix_visual_enhancement.py nwcompat
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
