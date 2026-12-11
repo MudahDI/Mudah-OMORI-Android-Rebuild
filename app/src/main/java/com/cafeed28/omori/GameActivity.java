@@ -21,7 +21,6 @@ import android.os.Handler;
 import android.os.Looper;
 
 import androidx.appcompat.app.AlertDialog;
-import androidx.preference.PreferenceManager;
 
 public class GameActivity extends Activity {
     private OmoWebView mWebView;
@@ -37,9 +36,7 @@ public class GameActivity extends Activity {
         super.onCreate(savedInstanceState);
         mSessionStartedAt = System.currentTimeMillis();
         AchievementManager.sessionStarted(this);
-        String refreshRate = PreferenceManager.getDefaultSharedPreferences(this)
-                .getString(getString(R.string.preference_refresh_rate), "60");
-        GameCompatibility.configureWindow(this, refreshRate);
+        GameCompatibility.configureWindow(this, "60");
         setContentView(R.layout.activity_game);
 
         mWebView = findViewById(R.id.webView);
