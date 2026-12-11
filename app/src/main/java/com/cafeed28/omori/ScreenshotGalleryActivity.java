@@ -8,6 +8,7 @@ import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -67,7 +68,7 @@ public class ScreenshotGalleryActivity extends Activity {
         eyebrow.setTextColor(getColor(R.color.app_accent));
         eyebrow.setTextSize(11);
         eyebrow.setLetterSpacing(0.12f);
-        eyebrow.setTypeface(null, 1);
+        eyebrow.setTypeface(null, Typeface.BOLD);
         page.addView(eyebrow);
 
         TextView title = new TextView(this);
