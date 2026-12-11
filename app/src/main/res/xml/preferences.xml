@@ -32,10 +32,6 @@
 
     <PreferenceCategory android:title="CONTROLS &amp; DISPLAY">
         <Preference
-            android:selectable="false"
-            android:title="Frame rate"
-            android:summary="Fixed at 60 FPS while playing. The game loop is capped independently of the display refresh setting." />
-        <Preference
             android:key="visual_enhancement"
             android:title="Visual Enhancement"
             android:summary="Adjust render scale, texture filtering, saturation, contrast, and brightness" />
