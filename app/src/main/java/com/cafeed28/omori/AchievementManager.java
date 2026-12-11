@@ -48,6 +48,18 @@ public final class AchievementManager {
         p.edit().putLong("playtime_ms", total).apply();
     }
 
+    public static int addProgress(Context context, String key, int amount) {
+        if (key == null || key.isEmpty() || amount <= 0) return 0;
+        SharedPreferences p = prefs(context);
+        int total = Math.max(0, p.getInt("progress_" + key, 0)) + amount;
+        p.edit().putInt("progress_" + key, total).apply();
+        return total;
+    }
+
+    public static int getProgress(Context context, String key) {
+        return prefs(context).getInt("progress_" + key, 0);
+    }
+
     public static long getPlaytime(Context context) {
         return prefs(context).getLong("playtime_ms", 0L);
     }
