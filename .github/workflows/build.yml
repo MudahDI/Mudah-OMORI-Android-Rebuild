@@ -42,6 +42,9 @@ jobs:
           distribution: temurin
           cache: gradle
 
+      - name: Restore Android touch controls and grid
+        run: python3 android/patches/patch_nwcompat.py nwcompat
+
       - name: Build nwcompat
         run: |
           cd nwcompat
