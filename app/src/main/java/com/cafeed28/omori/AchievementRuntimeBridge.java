@@ -2,6 +2,8 @@ package com.cafeed28.omori;
 
 import android.webkit.JavascriptInterface;
 import android.util.Log;
+import org.json.JSONObject;
+import java.util.Locale;
 
 /** Narrow bridge from the local RPG Maker runtime into Android achievements. */
 public final class AchievementRuntimeBridge {
@@ -21,11 +23,34 @@ public final class AchievementRuntimeBridge {
         }
     }
 
-    /** Debug-only event stream used to map real OMORI events to achievement conditions. */
+    /** Consume verified game events; debug logging is optional, unlocking is not. */
     @JavascriptInterface
     public void onEngineEvent(String type, String payload) {
-        if (!BuildConfig.DEBUG || type == null || payload == null) return;
-        if (type.length() > 40 || payload.length() > 2048) return;
-        Debug.i().log(Log.DEBUG, "[ACHIEVEMENT EVENT] %s %s", type, payload);
+        if (type == null || payload == null || type.length() > 40 || payload.length() > 2048) return;
+        try {
+            JSONObject data = new JSONObject(payload);
+            if ("skill_use".equals(type)) {
+                String skill = data.optString("name", "").trim();
+                if ("release energy".equals(skill.toLowerCase(Locale.ROOT))) {
+                    unlock("neutral_friendship");
+                }
+            } else if ("enemy_defeated".equals(type)) {
+                String enemy = data.optString("name", "").trim().toLowerCase(Locale.ROOT);
+                if ("bunny".equals(enemy)) {
+                    if (AchievementManager.addProgress(activity, "bunny_kills", 1) >= 100) {
+                        unlock("neutral_bunny_exterminator");
+                    }
+                } else if ("squizzard".equals(enemy)) {
+                    if (AchievementManager.addProgress(activity, "squizzard_kills", 1) >= 100) {
+                        unlock("neutral_squizzard");
+                    }
+                }
+            }
+            if (BuildConfig.DEBUG) {
+                Debug.i().log(Log.DEBUG, "[ACHIEVEMENT EVENT] %s %s", type, payload);
+            }
+        } catch (Exception e) {
+            if (BuildConfig.DEBUG) Debug.i().log(Log.WARN, "achievement event parse failed: %s", e.toString());
+        }
     }
 }

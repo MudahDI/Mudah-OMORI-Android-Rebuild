@@ -98,7 +98,10 @@ public class OmoWebView extends WebView {
         @Override
         public void onPageFinished(WebView view, String url) {
             super.onPageFinished(view, url);
-            if (url != null && url.startsWith("http://game/")) injectAchievementRuntime();
+            if (url != null && url.startsWith("http://game/")) {
+                injectAchievementRuntime();
+                injectVisualSettings();
+            }
         }
 
         @Override
@@ -113,6 +116,22 @@ public class OmoWebView extends WebView {
             }
             return mPathHandler.handle(path, mOneLoader);
         }
+    }
+
+    private void injectVisualSettings() {
+        SharedPreferences preferences = androidx.preference.PreferenceManager.getDefaultSharedPreferences(getContext());
+        int scale = preferences.getInt("visual_resolution_scale", 100);
+        int saturation = preferences.getInt("visual_saturation", 100);
+        int contrast = preferences.getInt("visual_contrast", 100);
+        int brightness = preferences.getInt("visual_brightness", 100);
+        boolean smoothing = preferences.getBoolean("visual_smoothing", true);
+        String config = "{resolutionScale:" + (scale / 100.0) + ",saturation:" + saturation
+                + ",contrast:" + contrast + ",brightness:" + brightness + ",smoothing:" + smoothing + "}";
+        String script = "window.__OMORI_VISUAL_SETTINGS=" + config + ";"
+                + "(function(){var n=0;var t=setInterval(function(){"
+                + "if(window.NWCompatApplyVisualSettings){window.NWCompatApplyVisualSettings(window.__OMORI_VISUAL_SETTINGS);clearInterval(t);}"
+                + "if(++n>120)clearInterval(t);},250);})();";
+        evaluateJavascript(script, null);
     }
 
     private void injectAchievementRuntime() {

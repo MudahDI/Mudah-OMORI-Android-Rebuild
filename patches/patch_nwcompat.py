@@ -302,81 +302,9 @@ replace_once(
             }
         };
 
-        Input._editVisualEnhancement = function () {
-            const current = getVisualSettings();
-            const overlay = document.createElement("div");
-            overlay.className = "nwcompat-visual-overlay";
-            const panel = document.createElement("div");
-            panel.className = "nwcompat-visual-editor";
-            const title = document.createElement("div");
-            title.className = "visual-editor-title";
-            title.textContent = "VISUAL ENHANCEMENT";
-            panel.appendChild(title);
-
-            const addSlider = (label, key, min, max, step, suffix) => {
-                const group = document.createElement("label");
-                group.className = "visual-editor-group";
-                const heading = document.createElement("span");
-                heading.className = "visual-editor-label";
-                const updateHeading = () => heading.textContent = label + " · " + (key === "resolutionScale" ? Number(current[key]).toFixed(2) + "×" : current[key] + suffix);
-                updateHeading();
-                const slider = document.createElement("input");
-                slider.type = "range";
-                slider.min = String(min);
-                slider.max = String(max);
-                slider.step = String(step);
-                slider.value = String(key === "resolutionScale" ? current[key] * 100 : current[key]);
-                slider.addEventListener("input", () => {
-                    current[key] = key === "resolutionScale" ? Number(slider.value) / 100 : Number(slider.value);
-                    updateHeading();
-                    applyVisualSettings(current);
-                });
-                slider.addEventListener("change", () => nwcompat.saveData());
-                group.append(heading, slider);
-                panel.appendChild(group);
-            };
-
-            addSlider("RENDER SCALE", "resolutionScale", 50, 400, 10, "");
-            addSlider("SATURATION", "saturation", 0, 200, 5, "%");
-            addSlider("CONTRAST", "contrast", 50, 150, 5, "%");
-            addSlider("BRIGHTNESS", "brightness", 50, 150, 5, "%");
-
-            const smoothing = document.createElement("button");
-            smoothing.className = "visual-editor-button";
-            const updateSmoothing = () => smoothing.textContent = "TEXTURE FILTER · " + (current.smoothing ? "SMOOTH" : "CRISP");
-            updateSmoothing();
-            smoothing.addEventListener("click", () => {
-                current.smoothing = !current.smoothing;
-                updateSmoothing();
-                applyVisualSettings(current);
-                nwcompat.saveData();
-            });
-            panel.appendChild(smoothing);
-
-            const actions = document.createElement("div");
-            actions.className = "visual-editor-actions";
-            const reset = document.createElement("button");
-            reset.className = "visual-editor-button";
-            reset.textContent = "RESET DEFAULT";
-            reset.addEventListener("click", () => {
-                Object.assign(current, visualDefaults);
-                applyVisualSettings(current);
-                nwcompat.saveData();
-                overlay.remove();
-                Input._editVisualEnhancement();
-            });
-            const close = document.createElement("button");
-            close.className = "visual-editor-button visual-editor-close";
-            close.textContent = "CLOSE";
-            close.addEventListener("click", () => { nwcompat.saveData(); overlay.remove(); });
-            actions.append(reset, close);
-            panel.appendChild(actions);
-            overlay.appendChild(panel);
-            document.body.appendChild(overlay);
-        };
-
-        window.NWCompatOpenVisualEnhancement = Input._editVisualEnhancement;
-        applyVisualSettings(getVisualSettings());""",
+        // Visual settings are configured in the Android launcher, never from gameplay.
+        window.NWCompatApplyVisualSettings = applyVisualSettings;
+        applyVisualSettings(window.__OMORI_VISUAL_SETTINGS || getVisualSettings());""",
 )
 
 replace_once(
@@ -772,29 +700,7 @@ replace_once(
             const renderCanvas = (renderer && renderer.view) || Graphics._canvas;""",
 )
 
-replace_once(
-    "patches/common/gamepad.js",
-    """                const updateHeading = () => heading.textContent = label + " · " + (key === "resolutionScale" ? Number(current[key]).toFixed(2) + "×" : current[key] + suffix);""",
-    """                const updateHeading = () => {
-                    if (key === "resolutionScale") {
-                        const active = window.nwcompatVisualApplied;
-                        const dimensions = active && !active.pending ? " · " + active.width + "×" + active.height : "";
-                        heading.textContent = label + " · " + Number(current[key]).toFixed(2) + "×" + dimensions;
-                    } else {
-                        heading.textContent = label + " · " + current[key] + suffix;
-                    }
-                };""",
-)
 
-replace_once(
-    "patches/common/gamepad.js",
-    """                    current[key] = key === "resolutionScale" ? Number(slider.value) / 100 : Number(slider.value);
-                    updateHeading();
-                    applyVisualSettings(current);""",
-    """                    current[key] = key === "resolutionScale" ? Number(slider.value) / 100 : Number(slider.value);
-                    applyVisualSettings(current);
-                    updateHeading();""",
-)
 
 css.write_text(css.read_text(encoding="utf-8") + """
 /* Build 40: independent grid layer stays visible above the game and below controls. */

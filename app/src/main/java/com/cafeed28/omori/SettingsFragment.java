@@ -16,6 +16,10 @@ import android.provider.Settings;
 import android.provider.DocumentsContract;
 import android.util.Log;
 import android.widget.Toast;
+import android.widget.SeekBar;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.CheckBox;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -201,6 +205,11 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         Preference logsClearPreference = findPreference(PREFERENCE_LOGS_CLEAR);
         Preference modManagerPreference = findPreference(PREFERENCE_MOD_MANAGER);
         Preference saveManagerPreference = findPreference(PREFERENCE_SAVE_MANAGER);
+        Preference visualPreference = findPreference("visual_enhancement");
+        if (visualPreference != null) visualPreference.setOnPreferenceClickListener(preference -> {
+            showVisualEnhancement();
+            return true;
+        });
         Preference galleryPreference = findPreference("screenshot_gallery");
         Preference achievementsPreference = findPreference("local_achievements");
         if (directoryPreference == null || oneLoaderPreference == null || logsPreference == null
@@ -321,6 +330,80 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
     public void showPlayRequirements() {
         ensureGameAccess(true);
+    }
+
+    private void showVisualEnhancement() {
+        Context context = requireContext();
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        LinearLayout panel = new LinearLayout(context);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(18 * getResources().getDisplayMetrics().density);
+        panel.setPadding(pad, pad, pad, 0);
+
+        int[] values = {
+                prefs.getInt("visual_resolution_scale", 100),
+                prefs.getInt("visual_saturation", 100),
+                prefs.getInt("visual_contrast", 100),
+                prefs.getInt("visual_brightness", 100)
+        };
+        String[] labels = {"Render scale", "Saturation", "Contrast", "Brightness"};
+        int[][] ranges = {{50, 200}, {0, 200}, {50, 150}, {50, 150}};
+        TextView[] valueLabels = new TextView[4];
+        SeekBar[] sliders = new SeekBar[4];
+        for (int i = 0; i < labels.length; i++) {
+            TextView label = new TextView(context);
+            label.setText(labels[i]);
+            label.setTextSize(13);
+            label.setPadding(0, dpVisual(7), 0, dpVisual(2));
+            panel.addView(label);
+            valueLabels[i] = new TextView(context);
+            valueLabels[i].setText(i == 0 ? String.format(java.util.Locale.US, "%.2fx", values[i] / 100f) : values[i] + "%");
+            valueLabels[i].setTextSize(11);
+            panel.addView(valueLabels[i]);
+            sliders[i] = new SeekBar(context);
+            sliders[i].setMax(ranges[i][1] - ranges[i][0]);
+            sliders[i].setProgress(Math.max(0, Math.min(sliders[i].getMax(), values[i] - ranges[i][0])));
+            final int index = i;
+            sliders[i].setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                    int value = ranges[index][0] + progress;
+                    valueLabels[index].setText(index == 0
+                            ? String.format(java.util.Locale.US, "%.2fx", value / 100f) : value + "%");
+                }
+                @Override public void onStartTrackingTouch(SeekBar bar) {}
+                @Override public void onStopTrackingTouch(SeekBar bar) {}
+            });
+            panel.addView(sliders[i]);
+        }
+        CheckBox smoothing = new CheckBox(context);
+        smoothing.setText("Smooth texture filtering");
+        smoothing.setChecked(prefs.getBoolean("visual_smoothing", true));
+        panel.addView(smoothing);
+
+        new AlertDialog.Builder(context)
+                .setTitle("Visual Enhancement")
+                .setView(panel)
+                .setNeutralButton("Reset", (dialog, which) -> {
+                    prefs.edit().putInt("visual_resolution_scale", 100)
+                            .putInt("visual_saturation", 100).putInt("visual_contrast", 100)
+                            .putInt("visual_brightness", 100).putBoolean("visual_smoothing", true).apply();
+                    Toast.makeText(context, "Visual settings reset. Restart the game to apply.", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (dialog, which) -> {
+                    prefs.edit()
+                            .putInt("visual_resolution_scale", 50 + sliders[0].getProgress())
+                            .putInt("visual_saturation", sliders[1].getProgress())
+                            .putInt("visual_contrast", 50 + sliders[2].getProgress())
+                            .putInt("visual_brightness", 50 + sliders[3].getProgress())
+                            .putBoolean("visual_smoothing", smoothing.isChecked()).apply();
+                    Toast.makeText(context, "Visual settings saved. Restart the game to apply.", Toast.LENGTH_SHORT).show();
+                })
+                .show();
+    }
+
+    private int dpVisual(float value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     private void showSaveManager() {

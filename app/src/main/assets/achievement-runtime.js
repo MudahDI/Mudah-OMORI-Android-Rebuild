@@ -53,14 +53,35 @@
                 typeof BattleManager.endBattle === "function") {
             var endBattle = BattleManager.endBattle;
             BattleManager.endBattle = function (result) {
+                var troop = window.$gameTroop;
                 emit("battle_end", {
                     result: result,
-                    troopId: window.$gameTroop && $gameTroop._troopId,
+                    troopId: troop && troop._troopId,
                     mapId: window.$gameMap && $gameMap.mapId()
                 });
+                // RPG Maker result 0 is victory. Count enemies only after a confirmed win.
+                if (result === 0 && troop && typeof troop.members === "function") {
+                    troop.members().forEach(function (enemy) {
+                        if (enemy && typeof enemy.name === "function") {
+                            emit("enemy_defeated", { name: enemy.name(), troopId: troop._troopId });
+                        }
+                    });
+                }
                 return endBattle.apply(this, arguments);
             };
             BattleManager.__omoriAchievementBattleHook = true;
+
+            if (typeof BattleManager.startAction === "function" && !BattleManager.__omoriAchievementSkillHook) {
+                var startAction = BattleManager.startAction;
+                BattleManager.startAction = function () {
+                    var subject = this._subject;
+                    var action = subject && typeof subject.currentAction === "function" ? subject.currentAction() : null;
+                    var item = action && typeof action.item === "function" ? action.item() : null;
+                    if (item && item.name) emit("skill_use", { name: item.name });
+                    return startAction.apply(this, arguments);
+                };
+                BattleManager.__omoriAchievementSkillHook = true;
+            }
         }
         if (window.Game_Party) {
             patch(Game_Party.prototype, "gainItem", function (original) {

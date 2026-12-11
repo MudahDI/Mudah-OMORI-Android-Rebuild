@@ -193,6 +193,16 @@ public class AchievementActivity extends Activity {
             card.addView(hidden);
         }
 
+        if ("neutral_bunny_exterminator".equals(item.id)
+                || "neutral_squizzard".equals(item.id)) {
+            String key = "neutral_bunny_exterminator".equals(item.id) ? "bunny_kills" : "squizzard_kills";
+            int current = Math.min(100, AchievementManager.getProgress(this, key));
+            TextView meter = text("Progress · " + current + " / 100", 10,
+                    getColor(R.color.app_text_secondary), true);
+            meter.setPadding(0, dp(5), 0, 0);
+            card.addView(meter);
+        }
+
         if (unlocked) {
             long at = AchievementManager.getUnlockedAt(this, item.id);
             String date = at > 0 ? DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault())

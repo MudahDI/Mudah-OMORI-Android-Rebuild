@@ -48,7 +48,7 @@ public class GameActivity extends Activity {
         // Draw edge-to-edge into short-edge display cutouts; do not reserve a black margin.
         mWebView.start();
 
-        final CharSequence[] menuItems = new CharSequence[] {"Toggle FPS counter", "Toggle touch input", "Edit controls", "Visual Enhancement", "Take Screenshot", "Quit game"};
+        final CharSequence[] menuItems = new CharSequence[] {"Toggle FPS counter", "Toggle touch input", "Edit controls", "Take Screenshot", "Quit game"};
 
         mMenuDialog = new AlertDialog.Builder(this)
                 .setTitle("Menu")
@@ -63,14 +63,11 @@ public class GameActivity extends Activity {
                         case 2: // Edit controls
                             mWebView.eval("Input._editControls();");
                             break;
-                        case 3: // Visual Enhancement
-                            mWebView.eval("if (typeof window.NWCompatOpenVisualEnhancement === 'function') { window.NWCompatOpenVisualEnhancement(); } else { console.error('NWCompat Visual Enhancement is not initialized'); }");
-                            break;
-                        case 4: // Take screenshot
+                        case 3: // Take screenshot
                             d.dismiss();
                             new android.os.Handler(getMainLooper()).postDelayed(() -> ScreenshotManager.capture(this), 350);
                             return;
-                        case 5: // Quit game
+                        case 4: // Quit game
                             mQuitDialog.show();
                             break;
                     }

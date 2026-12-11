@@ -39,6 +39,10 @@
             android:title="Display refresh rate"
             android:summary="Choose the preferred screen refresh rate while playing. This is not a hard FPS cap." />
         <Preference
+            android:key="visual_enhancement"
+            android:title="Visual Enhancement"
+            android:summary="Adjust render scale, texture filtering, saturation, contrast, and brightness" />
+        <Preference
             android:selectable="false"
             android:title="Touch controls"
             android:summary="Open the in-game menu and choose Edit controls to adjust the touch layout." />
