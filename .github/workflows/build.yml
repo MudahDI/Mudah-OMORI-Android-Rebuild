@@ -22,6 +22,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: fifomori/nwcompat
+          ref: 6e8db27355bbd07166a0833730cf85510d3a9194
           path: nwcompat
 
       - name: Apply Android rendering and touch control enhancements

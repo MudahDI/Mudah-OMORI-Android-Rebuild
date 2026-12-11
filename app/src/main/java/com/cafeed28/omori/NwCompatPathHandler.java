@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Paths;
 import java.util.Arrays;
@@ -51,7 +52,20 @@ public class NwCompatPathHandler {
     @Nullable
     private InputStream handleGame(String path) {
         try {
-            return Files.newInputStream(Paths.get(mDirectory, path));
+            if (mDirectory == null || mDirectory.isEmpty()) return null;
+            Path root = Paths.get(mDirectory).toRealPath();
+            Path candidate = root.resolve(path).normalize();
+            if (!candidate.startsWith(root)) {
+                Debug.i().log(Log.WARN, "blocked game resource path outside game directory: %s", path);
+                return null;
+            }
+            // Resolve symlinks as well as '..' segments before opening the file.
+            Path resolved = candidate.toRealPath();
+            if (!resolved.startsWith(root)) {
+                Debug.i().log(Log.WARN, "blocked game resource symlink outside game directory: %s", path);
+                return null;
+            }
+            return Files.newInputStream(resolved);
         } catch (IOException e) {
             if (!(e instanceof NoSuchFileException)) {
                 Debug.i().log(Log.ERROR, e.toString());
@@ -91,6 +105,19 @@ public class NwCompatPathHandler {
     }
 
     public WebResourceResponse handle(String path, boolean oneLoader) {
+        if (path == null || path.isEmpty()) return null;
+        Path relative;
+        try {
+            relative = Paths.get(path).normalize();
+        } catch (RuntimeException invalidPath) {
+            Debug.i().log(Log.WARN, "blocked invalid game resource path: %s", path);
+            return null;
+        }
+        if (relative.isAbsolute() || relative.startsWith("..")) {
+            Debug.i().log(Log.WARN, "blocked game resource traversal: %s", path);
+            return null;
+        }
+        path = relative.toString();
         boolean block = false;
         if (oneLoader) {
             block = mOneLoaderBlockList.contains(path);

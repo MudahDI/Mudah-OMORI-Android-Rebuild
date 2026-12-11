@@ -41,15 +41,16 @@ public class MainActivity extends AppCompatActivity {
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(this);
         applyTheme(preferences.getString("appearance_mode", "system"));
 
+        super.onCreate(savedInstanceState);
+
         try {
             new Debug(getFilesDir().getAbsolutePath());
         } catch (IOException e) {
             e.printStackTrace();
             Toast.makeText(this, "Fatal error: failed to init logging", Toast.LENGTH_LONG).show();
             finish();
+            return;
         }
-
-        super.onCreate(savedInstanceState);
         preferences.registerOnSharedPreferenceChangeListener(themeListener);
         setContentView(R.layout.activity_main);
         boolean darkTheme = (getResources().getConfiguration().uiMode

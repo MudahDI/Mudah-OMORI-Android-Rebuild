@@ -392,4 +392,14 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         String directory = mPreferences.getString(PREFERENCE_DIRECTORY, null);
         return directory != null && Files.exists(Paths.get(directory, "modloader", "early_loader.js"));
     }
+
+    @Override
+    public void onDetach() {
+        if (mPreferences != null) {
+            mPreferences.unregisterOnSharedPreferenceChangeListener(prefListener);
+        }
+        mListener = null;
+        mActivity = null;
+        super.onDetach();
+    }
 }
