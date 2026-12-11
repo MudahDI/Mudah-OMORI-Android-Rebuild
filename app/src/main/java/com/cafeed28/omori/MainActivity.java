@@ -16,7 +16,6 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.preference.PreferenceManager;
 
-import java.io.IOException;
 
 public class MainActivity extends AppCompatActivity {
     private final SharedPreferences.OnSharedPreferenceChangeListener themeListener =
@@ -43,14 +42,6 @@ public class MainActivity extends AppCompatActivity {
 
         super.onCreate(savedInstanceState);
 
-        try {
-            new Debug(getFilesDir().getAbsolutePath());
-        } catch (IOException e) {
-            e.printStackTrace();
-            Toast.makeText(this, "Fatal error: failed to init logging", Toast.LENGTH_LONG).show();
-            finish();
-            return;
-        }
         preferences.registerOnSharedPreferenceChangeListener(themeListener);
         setContentView(R.layout.activity_main);
         boolean darkTheme = (getResources().getConfiguration().uiMode
