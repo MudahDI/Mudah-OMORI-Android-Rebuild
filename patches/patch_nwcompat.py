@@ -18,14 +18,8 @@ replace_once(
     "                    resolution: Math.min(Math.max(((nwcompat.savedData.visual && nwcompat.savedData.visual.resolutionScale) || 1), 0.5), 4),",
 )
 
-# PixiJS 6 intentionally defaults to WebGL1 on mobile because of a Chromium
-# WebGL2 rendering issue (PixiJS issue 934823). NWCompat overrides that default
-# to WebGL2; restore the safer mobile path for this Android WebView runtime.
-replace_once(
-    "patches/common/pixi.js",
-    "        PIXI.settings.PREFER_ENV = PIXI.ENV.WEBGL2;",
-    "        PIXI.settings.PREFER_ENV = PIXI.ENV.WEBGL; // Android WebView compatibility",
-)
+# Keep FifoMori's original WebGL2 preference. The Android port should use
+# the same renderer path as the known-working FifoMori build.
 
 # Avoid NaN tile offsets while a TilingSprite texture is not yet dimensioned.
 replace_once(
