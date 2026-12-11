@@ -700,29 +700,7 @@ replace_once(
             const renderCanvas = (renderer && renderer.view) || Graphics._canvas;""",
 )
 
-replace_once(
-    "patches/common/gamepad.js",
-    """                const updateHeading = () => heading.textContent = label + " · " + (key === "resolutionScale" ? Number(current[key]).toFixed(2) + "×" : current[key] + suffix);""",
-    """                const updateHeading = () => {
-                    if (key === "resolutionScale") {
-                        const active = window.nwcompatVisualApplied;
-                        const dimensions = active && !active.pending ? " · " + active.width + "×" + active.height : "";
-                        heading.textContent = label + " · " + Number(current[key]).toFixed(2) + "×" + dimensions;
-                    } else {
-                        heading.textContent = label + " · " + current[key] + suffix;
-                    }
-                };""",
-)
 
-replace_once(
-    "patches/common/gamepad.js",
-    """                    current[key] = key === "resolutionScale" ? Number(slider.value) / 100 : Number(slider.value);
-                    updateHeading();
-                    applyVisualSettings(current);""",
-    """                    current[key] = key === "resolutionScale" ? Number(slider.value) / 100 : Number(slider.value);
-                    applyVisualSettings(current);
-                    updateHeading();""",
-)
 
 css.write_text(css.read_text(encoding="utf-8") + """
 /* Build 40: independent grid layer stays visible above the game and below controls. */
