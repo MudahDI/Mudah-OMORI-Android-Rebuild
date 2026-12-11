@@ -200,13 +200,17 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         directoryPreference.setSummary(String.format("Current: %s", preferences.getString(PREFERENCE_DIRECTORY, "not set")));
         String gameDirectory = preferences.getString(PREFERENCE_DIRECTORY, null);
         boolean hasDirectory = gameDirectory != null && !gameDirectory.isEmpty();
+        boolean validGameDirectory = hasDirectory && isValidGameDirectory(gameDirectory);
+        boolean oneLoaderEnabled = preferences.getBoolean(PREFERENCE_ONELOADER, false);
+        boolean oneLoaderReady = !oneLoaderEnabled || (validGameDirectory
+                && Files.isRegularFile(Paths.get(gameDirectory, "modloader", "early_loader.js")));
         boolean hasAccess = checkPermissions(mActivity);
         // Keep feature rows tappable: explain missing prerequisites when selected.
         modManagerPreference.setEnabled(true);
         saveManagerPreference.setEnabled(true);
-        modManagerPreference.setSummary(!hasDirectory ? "Tap to choose the game folder" :
+        modManagerPreference.setSummary(!validGameDirectory ? "Tap to choose a valid game folder" :
                 (!hasAccess ? "Tap to grant file access" : "Review mod folders detected by OneLoader"));
-        saveManagerPreference.setSummary(!hasDirectory ? "Tap to choose the game folder" :
+        saveManagerPreference.setSummary(!validGameDirectory ? "Tap to choose a valid game folder" :
                 (!hasAccess ? "Tap to grant file access" : "Create, review, and restore save backups"));
         if (refreshRatePreference != null) {
             String rate = preferences.getString(PREFERENCE_REFRESH_RATE, "60");
@@ -214,9 +218,10 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             if (index >= 0) refreshRatePreference.setSummary(refreshRatePreference.getEntries()[index]);
         }
         oneLoaderPreference.setEnabled(true);
-        if (!hasDirectory) oneLoaderPreference.setSummary("Tap to enable after choosing the game folder");
+        if (!validGameDirectory) oneLoaderPreference.setSummary("Choose a valid game folder first");
         else if (!hasAccess) oneLoaderPreference.setSummary("Tap to grant file access before enabling");
         else if (mPreferences.getString(PREFERENCE_KEY, "").isEmpty()) oneLoaderPreference.setSummary("Tap to enter the decryption key");
+        else if (oneLoaderEnabled && !oneLoaderReady) oneLoaderPreference.setSummary("OneLoader is enabled but its loader files were not found");
         else oneLoaderPreference.setSummary("Load compatible game mods at startup");
 
         boolean filesPermission = checkPermissions(mActivity);
@@ -232,6 +237,15 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             new AlertDialog.Builder(requireContext())
                     .setTitle("Game folder required")
                     .setMessage("Choose the folder containing the game's index.html file first.")
+                    .setPositiveButton("Choose folder", (dialog, which) -> mOpenDocumentTree.launch(null))
+                    .setNegativeButton("Cancel", null)
+                    .show();
+            return false;
+        }
+        if (!isValidGameDirectory(directory)) {
+            new AlertDialog.Builder(requireContext())
+                    .setTitle("Invalid game folder")
+                    .setMessage("The selected folder no longer contains the game's index.html file. Choose the correct game folder.")
                     .setPositiveButton("Choose folder", (dialog, which) -> mOpenDocumentTree.launch(null))
                     .setNegativeButton("Cancel", null)
                     .show();
@@ -256,6 +270,10 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                     })
                     .setNegativeButton("Cancel", null)
                     .show();
+            return false;
+        }
+        if (mPreferences.getBoolean(PREFERENCE_ONELOADER, false) && !isOneLoaderInstalled()) {
+            if (mOneLoaderDialog != null) mOneLoaderDialog.show();
             return false;
         }
         return true;
@@ -407,15 +425,28 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     public boolean canPlay(Context context, SharedPreferences preferences) {
         String directory = preferences.getString(context.getString(R.string.preference_directory), null);
         String key = preferences.getString(context.getString(R.string.preference_key), null);
-        return directory != null && !directory.isEmpty() && key != null && !key.trim().isEmpty()
+        boolean oneLoaderEnabled = preferences.getBoolean(context.getString(R.string.preference_oneloader), false);
+        boolean oneLoaderReady = !oneLoaderEnabled || (isValidGameDirectory(directory)
+                && Files.isRegularFile(Paths.get(directory, "modloader", "early_loader.js")));
+        return isValidGameDirectory(directory) && key != null && !key.trim().isEmpty() && oneLoaderReady
                 && (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
                     ? Environment.isExternalStorageManager()
                     : context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED);
     }
 
+    private boolean isValidGameDirectory(String directory) {
+        if (directory == null || directory.trim().isEmpty()) return false;
+        try {
+            return Files.isRegularFile(Paths.get(directory, "index.html"));
+        } catch (RuntimeException invalidPath) {
+            return false;
+        }
+    }
+
     private boolean isOneLoaderInstalled() {
         String directory = mPreferences.getString(PREFERENCE_DIRECTORY, null);
-        return directory != null && Files.exists(Paths.get(directory, "modloader", "early_loader.js"));
+        if (!isValidGameDirectory(directory)) return false;
+        return Files.isRegularFile(Paths.get(directory, "modloader", "early_loader.js"));
     }
 
     @Override
