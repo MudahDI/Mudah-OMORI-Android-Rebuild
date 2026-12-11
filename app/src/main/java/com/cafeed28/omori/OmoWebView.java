@@ -98,7 +98,10 @@ public class OmoWebView extends WebView {
         @Override
         public void onPageFinished(WebView view, String url) {
             super.onPageFinished(view, url);
-            if (url != null && url.startsWith("http://game/")) injectAchievementRuntime();
+            if (url != null && url.startsWith("http://game/")) {
+                injectRenderCompatibility();
+                injectAchievementRuntime();
+            }
         }
 
         @Override
@@ -112,6 +115,19 @@ public class OmoWebView extends WebView {
                 if (!decodedPath.contains("\0")) path = decodedPath;
             }
             return mPathHandler.handle(path, mOneLoader);
+        }
+    }
+
+
+    private void injectRenderCompatibility() {
+        try (InputStream input = mAssets.open("omori-render-compat.js");
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            evaluateJavascript(output.toString("UTF-8"), null);
+        } catch (Exception e) {
+            Debug.i().log(Log.ERROR, "failed to inject OMORI render compatibility: %s", e.toString());
         }
     }
 
