@@ -31,13 +31,10 @@
     </PreferenceCategory>
 
     <PreferenceCategory android:title="CONTROLS &amp; DISPLAY">
-        <ListPreference
-            android:defaultValue="60"
-            android:entries="@array/refresh_rate_entries"
-            android:entryValues="@array/refresh_rate_values"
-            android:key="@string/preference_refresh_rate"
-            android:title="Display refresh rate"
-            android:summary="Choose the preferred screen refresh rate while playing. This is not a hard FPS cap." />
+        <Preference
+            android:selectable="false"
+            android:title="Frame rate"
+            android:summary="Fixed at 60 FPS while playing. The game loop is capped independently of the display refresh setting." />
         <Preference
             android:key="visual_enhancement"
             android:title="Visual Enhancement"
