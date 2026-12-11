@@ -126,15 +126,28 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                     return;
                 }
 
-                File indexFile = new File(selectedDirectory, "index.html");
+                // OMORI's Windows release stores the RPG Maker web game under
+                // OMORI/www/, while the selected parent also contains the launcher.
+                // Accept either the actual web-game folder or its OMORI parent.
+                File gameDirectory = selectedDirectory;
+                File indexFile = new File(gameDirectory, "index.html");
+                if (!indexFile.isFile() || !indexFile.canRead()) {
+                    File wwwDirectory = new File(selectedDirectory, "www");
+                    File wwwIndex = new File(wwwDirectory, "index.html");
+                    if (wwwDirectory.isDirectory() && wwwIndex.isFile() && wwwIndex.canRead()) {
+                        gameDirectory = wwwDirectory.getCanonicalFile();
+                        indexFile = wwwIndex;
+                    }
+                }
+
                 if (!indexFile.isFile() || !indexFile.canRead()) {
                     Toast.makeText(context,
-                            "Selected folder does not contain a readable index.html. Choose the extracted OMORI game folder.",
+                            "OMORI game files not found. Choose the OMORI folder containing www/index.html, or choose the www folder directly.",
                             Toast.LENGTH_LONG).show();
                     return;
                 }
 
-                String directory = selectedDirectory.getAbsolutePath();
+                String directory = gameDirectory.getAbsolutePath();
                 mPreferences.edit()
                         .putString(PREFERENCE_DIRECTORY, directory)
                         .putString("game_directory_tree_uri", uri.toString())
