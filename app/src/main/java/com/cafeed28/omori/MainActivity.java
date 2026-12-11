@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
+import android.util.Log;
 import android.widget.Button;
 import android.widget.Toast;
 
@@ -15,6 +16,8 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.preference.PreferenceManager;
+
+import java.io.IOException;
 
 
 public class MainActivity extends AppCompatActivity {
@@ -41,6 +44,17 @@ public class MainActivity extends AppCompatActivity {
         applyTheme(preferences.getString("appearance_mode", "system"));
 
         super.onCreate(savedInstanceState);
+
+        // Several settings and WebView callbacks write through Debug.i().
+        // Initialize it before the settings fragment can launch the folder picker.
+        try {
+            new Debug(getFilesDir().getAbsolutePath());
+        } catch (IOException e) {
+            Log.e("omori", "Failed to initialize application logger", e);
+            Toast.makeText(this, "Fatal error: failed to initialize logging", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
 
         preferences.registerOnSharedPreferenceChangeListener(themeListener);
         setContentView(R.layout.activity_main);

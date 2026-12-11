@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.Settings;
+import android.provider.DocumentsContract;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -79,17 +80,76 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
         mOpenDocumentTree = registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), uri -> {
             if (uri == null) return;
-            var uriPath = uri.getPath();
-            if (uriPath == null) return;
-            String[] pathSections = uriPath.split(":");
-            Debug.i().log(Log.INFO, "selected directory: %s", uriPath);
-            String directory = Environment.getExternalStorageDirectory().getPath() + "/" + pathSections[pathSections.length - 1];
-            if (!Files.exists(Paths.get(directory, "index.html"))) {
-                Toast.makeText(context, "Selected directory is not a game directory (index.html not found)", Toast.LENGTH_LONG).show();
-                return;
+
+            try {
+                // Keep the SAF grant for future access, even though the current game
+                // runtime uses a filesystem path after validating the selected volume.
+                try {
+                    context.getContentResolver().takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    );
+                } catch (SecurityException grantError) {
+                    Log.w("omori", "Could not persist folder picker permission", grantError);
+                }
+
+                if (!DocumentsContract.isTreeUri(uri)
+                        || !"com.android.externalstorage.documents".equals(uri.getAuthority())) {
+                    Toast.makeText(context,
+                            "Please choose a folder from Internal storage or an SD card.",
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+
+                String documentId = DocumentsContract.getTreeDocumentId(uri);
+                int separator = documentId == null ? -1 : documentId.indexOf(':');
+                if (separator <= 0) {
+                    Toast.makeText(context, "Unable to resolve the selected storage folder.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+
+                String volumeId = documentId.substring(0, separator);
+                String relativePath = documentId.substring(separator + 1);
+                File volumeRoot = "primary".equalsIgnoreCase(volumeId)
+                        ? Environment.getExternalStorageDirectory()
+                        : new File("/storage", volumeId);
+
+                File canonicalRoot = volumeRoot.getCanonicalFile();
+                File selectedDirectory = relativePath.isEmpty()
+                        ? canonicalRoot
+                        : new File(canonicalRoot, relativePath).getCanonicalFile();
+
+                if (!selectedDirectory.toPath().startsWith(canonicalRoot.toPath())
+                        || !selectedDirectory.isDirectory()) {
+                    Toast.makeText(context, "The selected folder is unavailable or outside its storage volume.",
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+
+                File indexFile = new File(selectedDirectory, "index.html");
+                if (!indexFile.isFile() || !indexFile.canRead()) {
+                    Toast.makeText(context,
+                            "Selected folder does not contain a readable index.html. Choose the extracted OMORI game folder.",
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+
+                String directory = selectedDirectory.getAbsolutePath();
+                mPreferences.edit()
+                        .putString(PREFERENCE_DIRECTORY, directory)
+                        .putString("game_directory_tree_uri", uri.toString())
+                        .apply();
+
+                Log.i("omori", "Selected game directory: " + directory);
+                updatePreferences(mPreferences);
+                Toast.makeText(context, "Game folder added successfully.", Toast.LENGTH_SHORT).show();
+            } catch (Exception e) {
+                Log.e("omori", "Failed to process selected game folder", e);
+                Toast.makeText(context,
+                        "Could not add game folder: " + e.getClass().getSimpleName()
+                                + (e.getMessage() == null ? "" : " — " + e.getMessage()),
+                        Toast.LENGTH_LONG).show();
             }
-            mPreferences.edit().putString(PREFERENCE_DIRECTORY, directory).apply();
-            updatePreferences(mPreferences);
         });
 
         mRequestPermission = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {

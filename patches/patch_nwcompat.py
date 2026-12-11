@@ -18,6 +18,34 @@ replace_once(
     "                    resolution: Math.min(Math.max(((nwcompat.savedData.visual && nwcompat.savedData.visual.resolutionScale) || 1), 0.5), 4),",
 )
 
+# PixiJS 6 intentionally defaults to WebGL1 on mobile because of a Chromium
+# WebGL2 rendering issue (PixiJS issue 934823). NWCompat overrides that default
+# to WebGL2; restore the safer mobile path for this Android WebView runtime.
+replace_once(
+    "patches/common/pixi.js",
+    "        PIXI.settings.PREFER_ENV = PIXI.ENV.WEBGL2;",
+    "        PIXI.settings.PREFER_ENV = PIXI.ENV.WEBGL; // Android WebView compatibility",
+)
+
+# Avoid NaN tile offsets while a TilingSprite texture is not yet dimensioned.
+replace_once(
+    "patches/common/pixi.js",
+    """            this.origin.x %= this.texture.width;
+            this.origin.y %= this.texture.height;
+
+            this.tilePosition.x = Math.round(-this.origin.x);
+            this.tilePosition.y = Math.round(-this.origin.y);""",
+    """            const textureWidth = Number(this.texture && this.texture.width);
+            const textureHeight = Number(this.texture && this.texture.height);
+            this.origin.x = textureWidth > 0 && Number.isFinite(textureWidth)
+                ? ((this.origin.x % textureWidth) + textureWidth) % textureWidth : 0;
+            this.origin.y = textureHeight > 0 && Number.isFinite(textureHeight)
+                ? ((this.origin.y % textureHeight) + textureHeight) % textureHeight : 0;
+
+            this.tilePosition.x = Math.round(-this.origin.x);
+            this.tilePosition.y = Math.round(-this.origin.y);""",
+)
+
 replace_once(
     "patches/common/gamepad.js",
     '        const { layouts, VirtualGamepad, Draggable, Pad, Button } = require("virtual-gamepad");',
