@@ -70,6 +70,11 @@ jobs:
           cp nwcompat/nwcompat-loader-oneloader.js android/app/src/main/assets
           cp nwcompat/dist/* android/app/src/main/assets
 
+      - name: Run Android lint
+        run: |
+          cd android
+          ./gradlew lintDebug --no-configuration-cache --no-daemon
+
       - name: Build unsigned debug apk
         run: |
           cd android
