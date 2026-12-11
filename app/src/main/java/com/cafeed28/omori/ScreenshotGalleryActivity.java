@@ -75,7 +75,7 @@ public class ScreenshotGalleryActivity extends Activity {
         title.setText("Screenshot Gallery");
         title.setTextColor(getColor(R.color.app_text_primary));
         title.setTextSize(26);
-        title.setTypeface(null, 1);
+        title.setTypeface(null, Typeface.BOLD);
         title.setPadding(0, dp(5), 0, dp(3));
         page.addView(title);
 
