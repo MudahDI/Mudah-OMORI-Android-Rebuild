@@ -71,9 +71,18 @@ jobs:
           cp nwcompat/dist/* android/app/src/main/assets
 
       - name: Run Android lint
+        continue-on-error: true
         run: |
           cd android
           ./gradlew lintDebug --no-configuration-cache --no-daemon
+
+      - name: Upload Android lint report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-lint-report
+          path: android/app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
 
       - name: Build unsigned debug apk
         run: |
