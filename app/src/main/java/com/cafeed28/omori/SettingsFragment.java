@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
+import android.database.Cursor;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -101,56 +102,59 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                     return;
                 }
 
-                String documentId = DocumentsContract.getTreeDocumentId(uri);
-                int separator = documentId == null ? -1 : documentId.indexOf(':');
-                if (separator <= 0) {
-                    Toast.makeText(context, "Unable to resolve the selected storage folder.", Toast.LENGTH_LONG).show();
+                String selectedDocumentId = DocumentsContract.getTreeDocumentId(uri);
+                if (selectedDocumentId == null || !isSafDirectory(context, uri, selectedDocumentId)) {
+                    Toast.makeText(context, "The selected folder could not be read through Android's folder access.", Toast.LENGTH_LONG).show();
                     return;
                 }
 
-                String volumeId = documentId.substring(0, separator);
-                String relativePath = documentId.substring(separator + 1);
-                File volumeRoot = "primary".equalsIgnoreCase(volumeId)
-                        ? Environment.getExternalStorageDirectory()
-                        : new File("/storage", volumeId);
-
-                File canonicalRoot = volumeRoot.getCanonicalFile();
-                File selectedDirectory = relativePath.isEmpty()
-                        ? canonicalRoot
-                        : new File(canonicalRoot, relativePath).getCanonicalFile();
-
-                if (!selectedDirectory.toPath().startsWith(canonicalRoot.toPath())
-                        || !selectedDirectory.isDirectory()) {
-                    Toast.makeText(context, "The selected folder is unavailable or outside its storage volume.",
-                            Toast.LENGTH_LONG).show();
-                    return;
-                }
-
-                // OMORI's Windows release stores the RPG Maker web game under
-                // OMORI/www/, while the selected parent also contains the launcher.
-                // Accept either the actual web-game folder or its OMORI parent.
-                File gameDirectory = selectedDirectory;
-                File indexFile = new File(gameDirectory, "index.html");
-                if (!indexFile.isFile() || !indexFile.canRead()) {
-                    File wwwDirectory = new File(selectedDirectory, "www");
-                    File wwwIndex = new File(wwwDirectory, "index.html");
-                    if (wwwDirectory.isDirectory() && wwwIndex.isFile() && wwwIndex.canRead()) {
-                        gameDirectory = wwwDirectory.getCanonicalFile();
-                        indexFile = wwwIndex;
+                // Validate through SAF; File.canRead() does not test a SAF grant.
+                String gameDocumentId = selectedDocumentId;
+                Uri indexUri = findSafChild(context, uri, gameDocumentId, "index.html", false);
+                if (indexUri == null) {
+                    String wwwDocumentId = findSafChildDocumentId(context, uri, gameDocumentId, "www", true);
+                    if (wwwDocumentId != null) {
+                        Uri wwwIndex = findSafChild(context, uri, wwwDocumentId, "index.html", false);
+                        if (wwwIndex != null) {
+                            gameDocumentId = wwwDocumentId;
+                            indexUri = wwwIndex;
+                        }
                     }
                 }
 
-                if (!indexFile.isFile() || !indexFile.canRead()) {
+                if (indexUri == null || !isSafFileReadable(context, indexUri)) {
                     Toast.makeText(context,
-                            "OMORI game files not found. Choose the OMORI folder containing www/index.html, or choose the www folder directly.",
+                            "OMORI game files not found or index.html is unreadable. Select the folder containing index.html, or its OMORI parent folder.",
                             Toast.LENGTH_LONG).show();
+                    return;
+                }
+
+                // NWCompat currently uses filesystem paths, so map the validated
+                // external-storage document ID to its mounted path for game runtime.
+                int separator = gameDocumentId.indexOf(':');
+                if (separator <= 0) {
+                    Toast.makeText(context, "Unable to resolve the selected storage volume.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                String volumeId = gameDocumentId.substring(0, separator);
+                String relativePath = gameDocumentId.substring(separator + 1);
+                File volumeRoot = "primary".equalsIgnoreCase(volumeId)
+                        ? Environment.getExternalStorageDirectory()
+                        : new File("/storage", volumeId);
+                File canonicalRoot = volumeRoot.getCanonicalFile();
+                File gameDirectory = relativePath.isEmpty()
+                        ? canonicalRoot
+                        : new File(canonicalRoot, relativePath).getCanonicalFile();
+                if (!gameDirectory.toPath().startsWith(canonicalRoot.toPath())) {
+                    Toast.makeText(context, "The selected folder resolves outside its storage volume.", Toast.LENGTH_LONG).show();
                     return;
                 }
 
                 String directory = gameDirectory.getAbsolutePath();
+                Uri gameTreeUri = DocumentsContract.buildTreeDocumentUri(uri.getAuthority(), gameDocumentId);
                 mPreferences.edit()
                         .putString(PREFERENCE_DIRECTORY, directory)
-                        .putString("game_directory_tree_uri", uri.toString())
+                        .putString("game_directory_tree_uri", gameTreeUri.toString())
                         .apply();
 
                 Log.i("omori", "Selected game directory: " + directory);
@@ -435,6 +439,58 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 .setMessage(report.toString())
                 .setPositiveButton("Close", null)
                 .show();
+    }
+
+    private boolean isSafDirectory(Context context, Uri treeUri, String documentId) {
+        Uri documentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId);
+        try (Cursor cursor = context.getContentResolver().query(
+                documentUri, new String[]{DocumentsContract.Document.COLUMN_MIME_TYPE},
+                null, null, null)) {
+            return cursor != null && cursor.moveToFirst()
+                    && DocumentsContract.Document.MIME_TYPE_DIR.equals(cursor.getString(0));
+        } catch (Exception e) {
+            Log.w("omori", "SAF directory validation failed", e);
+            return false;
+        }
+    }
+
+    private String findSafChildDocumentId(Context context, Uri treeUri, String parentId,
+                                          String childName, boolean requireDirectory) {
+        Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId);
+        try (Cursor cursor = context.getContentResolver().query(
+                childrenUri,
+                new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        DocumentsContract.Document.COLUMN_MIME_TYPE},
+                null, null, null)) {
+            if (cursor == null) return null;
+            while (cursor.moveToNext()) {
+                String name = cursor.getString(1);
+                boolean isDirectory = DocumentsContract.Document.MIME_TYPE_DIR.equals(cursor.getString(2));
+                if (childName.equalsIgnoreCase(name) && (!requireDirectory || isDirectory)) {
+                    return cursor.getString(0);
+                }
+            }
+        } catch (Exception e) {
+            Log.w("omori", "SAF child lookup failed for " + childName, e);
+        }
+        return null;
+    }
+
+    private Uri findSafChild(Context context, Uri treeUri, String parentId,
+                             String childName, boolean requireDirectory) {
+        String childId = findSafChildDocumentId(context, treeUri, parentId, childName, requireDirectory);
+        return childId == null ? null : DocumentsContract.buildDocumentUriUsingTree(treeUri, childId);
+    }
+
+    private boolean isSafFileReadable(Context context, Uri documentUri) {
+        try (android.os.ParcelFileDescriptor descriptor =
+                     context.getContentResolver().openFileDescriptor(documentUri, "r")) {
+            return descriptor != null;
+        } catch (Exception e) {
+            Log.w("omori", "SAF file read test failed", e);
+            return false;
+        }
     }
 
     private void requestPermissions() {
