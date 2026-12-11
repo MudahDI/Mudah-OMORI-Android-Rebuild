@@ -272,7 +272,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                     .show();
             return false;
         }
-        if (mPreferences.getBoolean(PREFERENCE_ONELOADER, false) && !isOneLoaderInstalled()) {
+        if (requireKey && mPreferences.getBoolean(PREFERENCE_ONELOADER, false) && !isOneLoaderInstalled()) {
             if (mOneLoaderDialog != null) mOneLoaderDialog.show();
             return false;
         }
