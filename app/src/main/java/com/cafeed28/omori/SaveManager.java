@@ -49,9 +49,26 @@ public final class SaveManager {
         return new File(context.getFilesDir(), "save-backups");
     }
 
+    private static boolean isSafeSaveDirectory(File source) {
+        if (source == null) return false;
+        try {
+            Path savePath = source.toPath().toAbsolutePath().normalize();
+            Path gameRoot = source.getParentFile().toPath().toRealPath();
+            if (Files.isSymbolicLink(savePath)) return false;
+            if (!Files.exists(savePath, LinkOption.NOFOLLOW_LINKS)) {
+                return savePath.getParent() != null && savePath.getParent().toRealPath().equals(gameRoot);
+            }
+            if (!Files.isDirectory(savePath, LinkOption.NOFOLLOW_LINKS)) return false;
+            Path realSave = savePath.toRealPath();
+            return realSave.getParent() != null && realSave.getParent().equals(gameRoot);
+        } catch (IOException | RuntimeException ignored) {
+            return false;
+        }
+    }
+
     public static boolean hasSaveData(Context context) {
         File directory = saveDirectory(context);
-        if (directory == null || !directory.isDirectory()) return false;
+        if (directory == null || !isSafeSaveDirectory(directory) || !directory.isDirectory()) return false;
         File[] files = directory.listFiles();
         if (files == null) return false;
         for (File file : files) {
@@ -80,6 +97,7 @@ public final class SaveManager {
     public static File createBackup(Context context, String reason) throws IOException {
         File source = saveDirectory(context);
         if (source == null || !source.isDirectory()) return null;
+        if (!isSafeSaveDirectory(source)) throw new IOException("Save directory is outside the selected game folder or is a symbolic link");
 
         List<Path> files = new ArrayList<>();
         try (java.util.stream.Stream<Path> stream = Files.walk(source.toPath())) {
@@ -152,6 +170,7 @@ public final class SaveManager {
 
         File saveDir = saveDirectory(context);
         if (saveDir == null) throw new IOException("Game directory is not configured");
+        if (!isSafeSaveDirectory(saveDir)) throw new IOException("Save directory is outside the selected game folder or is a symbolic link");
 
         File staging = new File(backupDir, "restore-stage-" + System.nanoTime());
         if (!staging.mkdirs()) throw new IOException("Cannot create restore staging directory");
@@ -246,7 +265,9 @@ public final class SaveManager {
         File[] children = directory.listFiles();
         if (children == null) return;
         for (File child : children) {
-            if (child.isFile() && NWCOMPAT_CONFIG.equals(child.getName())) continue;
+            if (!Files.isSymbolicLink(child.toPath())
+                    && Files.isRegularFile(child.toPath(), LinkOption.NOFOLLOW_LINKS)
+                    && NWCOMPAT_CONFIG.equals(child.getName())) continue;
             deleteTree(child);
         }
     }
