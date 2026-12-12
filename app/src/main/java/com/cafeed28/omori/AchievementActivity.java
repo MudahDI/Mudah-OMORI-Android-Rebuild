@@ -122,7 +122,7 @@ public class AchievementActivity extends Activity {
         renderList();
     }
 
-    @Override protected void onResume() { super.onResume(); if (list != null) renderList(); }
+    @Override protected void onResume() { super.onResume(); AchievementManager.syncFromNwCompat(this); if (list != null) renderList(); }
 
     private void renderList() {
         if (list == null) return;
