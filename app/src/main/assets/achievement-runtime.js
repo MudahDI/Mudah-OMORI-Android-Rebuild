@@ -97,6 +97,17 @@
             }, "__omoriAchievementItemHook");
         }
         if (window.Game_Actor) {
+            patch(Game_Actor.prototype, "setName", function (original) {
+                return function (name) {
+                    var result = original.apply(this, arguments);
+                    emit("actor_name", {
+                        actorId: typeof this.actorId === "function" ? this.actorId() : this._actorId,
+                        name: name
+                    });
+                    return result;
+                };
+            }, "__omoriAchievementNameHook");
+
             patch(Game_Actor.prototype, "changeExp", function (original) {
                 return function (exp, show) {
                     var oldLevel = this.level;

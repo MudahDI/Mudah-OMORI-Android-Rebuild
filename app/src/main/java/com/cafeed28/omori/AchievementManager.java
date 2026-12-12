@@ -16,8 +16,9 @@ public final class AchievementManager {
         if (id == null || OmoriAchievementCatalog.find(id) == null) return false;
         SharedPreferences p = prefs(context);
         if (p.getBoolean(id, false)) return false;
-        p.edit().putBoolean(id, true).putLong(id + "_at", System.currentTimeMillis()).apply();
-        return true;
+        boolean saved = p.edit().putBoolean(id, true)
+                .putLong(id + "_at", System.currentTimeMillis()).commit();
+        return saved && p.getBoolean(id, false);
     }
 
     public static void setUnlocked(Context context, String id, boolean unlocked) {
