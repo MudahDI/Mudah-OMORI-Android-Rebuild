@@ -6,17 +6,21 @@ import static android.view.InputDevice.SOURCE_JOYSTICK;
 import android.app.Activity;
 import android.app.Dialog;
 import android.os.Bundle;
+import android.os.Build;
+import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Gravity;
+import android.view.WindowInsets;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -98,58 +102,120 @@ public class GameActivity extends Activity {
 
     void showAchievementUnlocked(String achievementId) {
         OmoriAchievementCatalog.Item item = OmoriAchievementCatalog.find(achievementId);
-        if (item == null || isFinishing()) return;
+        if (item == null || isFinishing() || isDestroyed()) return;
         runOnUiThread(() -> {
             View decor = getWindow().getDecorView();
-            if (!(decor instanceof FrameLayout)) return;
+            if (!(decor instanceof FrameLayout) || isFinishing() || isDestroyed()) return;
             FrameLayout root = (FrameLayout) decor;
+
+            mAchievementHandler.removeCallbacksAndMessages(null);
             if (mAchievementBanner != null) {
-                root.removeView(mAchievementBanner);
-                mAchievementHandler.removeCallbacksAndMessages(mAchievementBanner);
+                android.view.ViewParent parent = mAchievementBanner.getParent();
+                if (parent instanceof ViewGroup) ((ViewGroup) parent).removeView(mAchievementBanner);
+                mAchievementBanner = null;
             }
+
+            // Top-center achievement card: OMORI palette, readable wrapping, and no touch capture.
             LinearLayout card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setPadding(dp(18), dp(13), dp(18), dp(13));
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(Color.rgb(17, 17, 23));
-            bg.setCornerRadius(dp(10));
-            bg.setStroke(dp(2), Color.rgb(255, 42, 85));
-            card.setBackground(bg);
-            card.setElevation(dp(12));
+            card.setOrientation(LinearLayout.HORIZONTAL);
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            card.setPadding(dp(14), dp(12), dp(16), dp(12));
+            card.setClickable(false);
+            card.setFocusable(false);
+            card.setFocusableInTouchMode(false);
+
+            GradientDrawable background = new GradientDrawable();
+            background.setColor(Color.rgb(18, 17, 24));
+            background.setCornerRadius(dp(5));
+            background.setStroke(dp(2), Color.rgb(224, 67, 91));
+            card.setBackground(background);
+            card.setElevation(dp(10));
+
+            TextView emblem = new TextView(this);
+            emblem.setText("★");
+            emblem.setTextColor(Color.rgb(255, 205, 112));
+            emblem.setTextSize(25);
+            emblem.setGravity(Gravity.CENTER);
+            emblem.setTypeface(Typeface.create("monospace", Typeface.BOLD));
+            GradientDrawable emblemBackground = new GradientDrawable();
+            emblemBackground.setColor(Color.rgb(55, 34, 47));
+            emblemBackground.setCornerRadius(dp(3));
+            emblemBackground.setStroke(dp(1), Color.rgb(255, 190, 94));
+            emblem.setBackground(emblemBackground);
+            LinearLayout.LayoutParams emblemParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+            emblemParams.setMarginEnd(dp(12));
+            card.addView(emblem, emblemParams);
+
+            LinearLayout copy = new LinearLayout(this);
+            copy.setOrientation(LinearLayout.VERTICAL);
+            copy.setGravity(Gravity.CENTER_VERTICAL);
+            card.addView(copy, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             TextView eyebrow = new TextView(this);
             eyebrow.setText("ACHIEVEMENT UNLOCKED");
             eyebrow.setTextColor(Color.rgb(255, 190, 75));
-            eyebrow.setTextSize(10);
-            eyebrow.setLetterSpacing(0.13f);
-            eyebrow.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
-            card.addView(eyebrow);
+            eyebrow.setTextSize(9);
+            eyebrow.setLetterSpacing(0.12f);
+            eyebrow.setTypeface(Typeface.create("monospace", Typeface.BOLD));
+            eyebrow.setIncludeFontPadding(false);
+            copy.addView(eyebrow);
 
             TextView title = new TextView(this);
             title.setText(item.name);
-            title.setTextColor(Color.WHITE);
-            title.setTextSize(16);
-            title.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
-            title.setPadding(0, dp(4), 0, 0);
-            card.addView(title);
+            title.setTextColor(Color.rgb(255, 250, 244));
+            title.setTextSize(15);
+            title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            title.setIncludeFontPadding(false);
+            title.setPadding(0, dp(5), 0, 0);
+            title.setSingleLine(false);
+            copy.addView(title);
 
+            TextView description = new TextView(this);
+            description.setText(item.description);
+            description.setTextColor(Color.rgb(190, 190, 199));
+            description.setTextSize(11);
+            description.setIncludeFontPadding(false);
+            description.setPadding(0, dp(4), 0, 0);
+            description.setSingleLine(false);
+            copy.addView(description);
+
+            int screenWidth = root.getWidth();
+            if (screenWidth <= 0) screenWidth = getResources().getDisplayMetrics().widthPixels;
+            int safeLeft = dp(16);
+            int safeRight = dp(16);
+            int safeTop = dp(18);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                WindowInsets insets = root.getRootWindowInsets();
+                if (insets != null && insets.getDisplayCutout() != null) {
+                    android.view.DisplayCutout cutout = insets.getDisplayCutout();
+                    safeLeft = Math.max(safeLeft, cutout.getSafeInsetLeft() + dp(12));
+                    safeRight = Math.max(safeRight, cutout.getSafeInsetRight() + dp(12));
+                    safeTop = Math.max(safeTop, cutout.getSafeInsetTop() + dp(12));
+                }
+            }
+
+            int availableWidth = Math.max(dp(220), screenWidth - safeLeft - safeRight);
+            int cardWidth = Math.min(availableWidth, dp(560));
             FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-            params.setMargins(dp(18), dp(34), dp(18), 0);
+            params.setMargins(safeLeft, safeTop, safeRight, 0);
             root.addView(card, params);
+
             card.setAlpha(0f);
-            card.setTranslationY(-dp(18));
-            card.animate().alpha(1f).translationY(0f).setDuration(220).start();
+            card.setTranslationY(-dp(16));
+            card.animate().alpha(1f).translationY(0f).setDuration(240).start();
             mAchievementBanner = card;
+
             mAchievementHandler.postAtTime(() -> {
                 if (mAchievementBanner != card) return;
-                card.animate().alpha(0f).translationY(-dp(12)).setDuration(250)
+                card.animate().alpha(0f).translationY(-dp(10)).setDuration(260)
                         .withEndAction(() -> {
                             if (card.getParent() == root) root.removeView(card);
                             if (mAchievementBanner == card) mAchievementBanner = null;
                         }).start();
-            }, card, android.os.SystemClock.uptimeMillis() + 3800);
+            }, card, SystemClock.uptimeMillis() + 4200);
         });
     }
 
