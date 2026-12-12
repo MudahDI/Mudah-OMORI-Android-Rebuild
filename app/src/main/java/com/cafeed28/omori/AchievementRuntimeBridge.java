@@ -29,7 +29,13 @@ public final class AchievementRuntimeBridge {
         if (type == null || payload == null || type.length() > 40 || payload.length() > 2048) return;
         try {
             JSONObject data = new JSONObject(payload);
-            if ("skill_use".equals(type)) {
+            if ("actor_name".equals(type)) {
+                String name = data.optString("name", "").trim();
+                int actorId = data.optInt("actorId", -1);
+                if (actorId == 1 && "OMOCAT".equalsIgnoreCase(name)) {
+                    unlock("neutral_clever");
+                }
+            } else if ("skill_use".equals(type)) {
                 String skill = data.optString("name", "").trim();
                 if ("release energy".equals(skill.toLowerCase(Locale.ROOT))) {
                     unlock("neutral_friendship");
