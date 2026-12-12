@@ -47,8 +47,27 @@ public final class AchievementManager {
                     context.getString(R.string.preference_directory), null);
             if (directory == null || directory.trim().isEmpty()) return 0;
 
-            File config = new File(directory, "nwcompat.json");
-            if (!config.isFile() || !config.canRead()) return 0;
+            // The game-side NWCompat file is stored in www/save on this build.
+            // Support both a selected game root (contains index.html) and a selected www folder.
+            File selected = new File(directory);
+            File[] candidates = new File[] {
+                    new File(selected, "www/save/nwcompat.json"),
+                    new File(selected, "save/nwcompat.json"),
+                    new File(selected, "nwcompat.json"),
+                    new File(selected, "www/nwcompat.json")
+            };
+            File config = null;
+            for (File candidate : candidates) {
+                if (candidate.isFile() && candidate.canRead()) {
+                    config = candidate;
+                    break;
+                }
+            }
+            if (config == null) {
+                if (BuildConfig.DEBUG) Debug.i().log(android.util.Log.WARN,
+                        "nwcompat achievement sync: nwcompat.json not found under %s", directory);
+                return 0;
+            }
 
             StringBuilder json = new StringBuilder();
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(
