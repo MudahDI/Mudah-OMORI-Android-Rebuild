@@ -2,6 +2,12 @@ package com.cafeed28.omori;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import org.json.JSONObject;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
+import java.io.BufferedReader;
+import java.nio.charset.StandardCharsets;
 
 public final class AchievementManager {
     private static final String PREFS = "local_achievements";
@@ -28,6 +34,47 @@ public final class AchievementManager {
         if (unlocked && !previous) edit.putLong(id + "_at", System.currentTimeMillis());
         if (!unlocked) edit.remove(id + "_at");
         edit.apply();
+    }
+
+    /**
+     * Imports confirmed game-side achievement flags from the selected game's nwcompat.json.
+     * Game flags are additive: a missing/false external flag never relocks a local achievement.
+     */
+    public static int syncFromNwCompat(Context context) {
+        try {
+            OmoApplication app = (OmoApplication) context.getApplicationContext();
+            String directory = app.getPreferences().getString(
+                    context.getString(R.string.preference_directory), null);
+            if (directory == null || directory.trim().isEmpty()) return 0;
+
+            File config = new File(directory, "nwcompat.json");
+            if (!config.isFile() || !config.canRead()) return 0;
+
+            StringBuilder json = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                    new FileInputStream(config), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) json.append(line);
+            }
+
+            JSONObject root = new JSONObject(json.toString());
+            JSONObject flags = root.optJSONObject("achievements");
+            if (flags == null) return 0;
+
+            int imported = 0;
+            if (flags.optBoolean("YOU_THINK_YOU_RE_CLEVER_HUH", false)
+                    && !isUnlocked(context, "neutral_clever")) {
+                SharedPreferences p = prefs(context);
+                boolean saved = p.edit().putBoolean("neutral_clever", true)
+                        .putLong("neutral_clever_at", System.currentTimeMillis()).commit();
+                if (saved && p.getBoolean("neutral_clever", false)) imported++;
+            }
+            return imported;
+        } catch (Exception e) {
+            if (BuildConfig.DEBUG) Debug.i().log(android.util.Log.WARN,
+                    "nwcompat achievement sync failed: %s", e.toString());
+            return 0;
+        }
     }
 
     public static boolean isUnlocked(Context context, String id) {
