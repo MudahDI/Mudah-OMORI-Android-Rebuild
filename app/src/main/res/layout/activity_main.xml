@@ -40,7 +40,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="Game setup  •  Display  •  Collection"
+            android:text="A World of Dreams and Memories"
             android:textColor="@color/app_header_muted"
             android:textSize="12sp" />
     </LinearLayout>
