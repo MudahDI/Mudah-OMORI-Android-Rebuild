@@ -127,4 +127,21 @@
         if (++attempts >= 120) window.clearInterval(timer);
     }, 250);
     install();
+
+    // Some OMORI name-entry paths do not call the public setName hook consistently.
+    // Poll the authoritative player actor name so the tested Easter egg is still reported.
+    var cleverReported = false;
+    window.setInterval(function () {
+        if (cleverReported || !window.$gameActors ||
+                typeof window.$gameActors.actor !== "function") return;
+        try {
+            var player = window.$gameActors.actor(1);
+            if (!player) return;
+            var playerName = typeof player.name === "function" ? player.name() : player._name;
+            if (String(playerName || "").trim().toUpperCase() === "OMOCAT") {
+                cleverReported = true;
+                emit("actor_name", { actorId: 1, name: "OMOCAT", source: "player_actor_poll" });
+            }
+        } catch (_) {}
+    }, 300);
 })();
