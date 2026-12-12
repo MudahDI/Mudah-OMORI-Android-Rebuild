@@ -51,6 +51,9 @@ jobs:
           pnpm install
           pnpm build
 
+      - name: Restyle NWCompat achievement popup (top-center)
+        run: python3 android/patches/patch_achievement_popup.py nwcompat/nwcompat.css
+
       - name: Copy nwcompat bundle to android
         run: |
           mkdir -p android/app/src/main/assets/js
