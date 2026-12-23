@@ -28,6 +28,12 @@ jobs:
       - name: Apply fixed 60 FPS frame pacing
         run: python3 android/patches/lock_fps.py nwcompat
 
+      - name: Bridge all NWCompat Steam achievements to Android
+        run: python3 android/patches/patch_achievement_bridge.py nwcompat/node/greenworks.js
+
+      - name: Fix NWCompat virtual gamepad multi-touch release
+        run: python3 android/patches/patch_virtual_gamepad_multitouch.py nwcompat/node/virtual-gamepad.js
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:

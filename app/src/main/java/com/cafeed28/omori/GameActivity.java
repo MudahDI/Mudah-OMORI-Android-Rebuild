@@ -13,7 +13,9 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Gravity;
-import android.view.WindowInsets;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.widget.FrameLayout;
@@ -33,6 +35,7 @@ public class GameActivity extends Activity {
     private long mSessionStartedAt;
     private long mAccumulatedSessionMs;
     private View mAchievementBanner;
+    private boolean mActivityResumed;
     private final Handler mAchievementHandler = new Handler(Looper.getMainLooper());
 
     @Override
@@ -103,8 +106,9 @@ public class GameActivity extends Activity {
 
     void showAchievementUnlocked(String achievementId) {
         OmoriAchievementCatalog.Item item = OmoriAchievementCatalog.find(achievementId);
-        if (item == null || isFinishing() || isDestroyed()) return;
+        if (item == null) return;
         runOnUiThread(() -> {
+            if (!mActivityResumed || isFinishing() || isDestroyed()) return;
             View decor = getWindow().getDecorView();
             if (!(decor instanceof FrameLayout) || isFinishing() || isDestroyed()) return;
             FrameLayout root = (FrameLayout) decor;
@@ -186,14 +190,16 @@ public class GameActivity extends Activity {
             int safeLeft = dp(16);
             int safeRight = dp(16);
             int safeTop = dp(18);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                WindowInsets insets = root.getRootWindowInsets();
-                if (insets != null && insets.getDisplayCutout() != null) {
-                    android.view.DisplayCutout cutout = insets.getDisplayCutout();
-                    safeLeft = Math.max(safeLeft, cutout.getSafeInsetLeft() + dp(12));
-                    safeRight = Math.max(safeRight, cutout.getSafeInsetRight() + dp(12));
-                    safeTop = Math.max(safeTop, cutout.getSafeInsetTop() + dp(12));
-                }
+            androidx.core.view.WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(root);
+            if (insets != null) {
+                int types = WindowInsetsCompat.Type.displayCutout()
+                        | WindowInsetsCompat.Type.systemBars()
+                        | WindowInsetsCompat.Type.mandatorySystemGestures();
+                Insets safe = insets.getInsets(types);
+                Insets stableBars = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars());
+                safeLeft = Math.max(safeLeft, Math.max(safe.left, stableBars.left) + dp(12));
+                safeRight = Math.max(safeRight, Math.max(safe.right, stableBars.right) + dp(12));
+                safeTop = Math.max(safeTop, Math.max(safe.top, stableBars.top) + dp(12));
             }
 
             int availableWidth = Math.max(dp(220), screenWidth - safeLeft - safeRight);
@@ -249,9 +255,19 @@ public class GameActivity extends Activity {
         super.onDestroy();
     }
 
+    private void hideAchievementBanner() {
+        mAchievementHandler.removeCallbacksAndMessages(null);
+        if (mAchievementBanner != null) {
+            android.view.ViewParent parent = mAchievementBanner.getParent();
+            if (parent instanceof ViewGroup) ((ViewGroup) parent).removeView(mAchievementBanner);
+            mAchievementBanner = null;
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        mActivityResumed = true;
         if (mSessionStartedAt == 0L) mSessionStartedAt = System.currentTimeMillis();
         GameCompatibility.hideSystemBars(this);
         GameCompatibility.resumeGame(mWebView);
@@ -259,6 +275,8 @@ public class GameActivity extends Activity {
 
     @Override
     protected void onPause() {
+        mActivityResumed = false;
+        hideAchievementBanner();
         GameCompatibility.pauseGame(mWebView);
         if (mSessionStartedAt != 0L) {
             mAccumulatedSessionMs += System.currentTimeMillis() - mSessionStartedAt;

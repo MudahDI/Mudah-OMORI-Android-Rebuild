@@ -8,8 +8,11 @@ import java.util.List;
 public final class OmoriAchievementCatalog {
     public static final class Item {
         public final String id, category, name, description;
+        public final boolean hidden;
         Item(String id, String category, String name, String description) {
             this.id = id; this.category = category; this.name = name; this.description = description;
+            // Steam exposes only these two achievements by default; the other 82 are secret.
+            this.hidden = !("story_good_morning".equals(id) || "story_oyasumi".equals(id));
         }
     }
 
