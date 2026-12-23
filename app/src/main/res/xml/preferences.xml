@@ -31,6 +31,18 @@
     </PreferenceCategory>
 
     <PreferenceCategory android:title="CONTROLS &amp; DISPLAY">
+        <ListPreference
+            android:defaultValue="auto"
+            android:entries="@array/virtual_pad_mode_entries"
+            android:entryValues="@array/virtual_pad_mode_values"
+            android:key="gamepad_virtual_pad_mode"
+            android:title="Virtual Gamepad Visibility"
+            android:summary="Auto hides touch controls while a physical controller is active" />
+        <SwitchPreference
+            android:defaultValue="false"
+            android:key="gamepad_swap_ab"
+            android:title="Swap A/B (Confirm/Cancel)"
+            android:summary="Swap confirm and cancel buttons for controller layouts" />
         <Preference
             android:key="visual_enhancement"
             android:title="Visual Enhancement"
