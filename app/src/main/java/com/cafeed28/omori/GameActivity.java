@@ -29,6 +29,7 @@ import androidx.preference.PreferenceManager;
 import java.text.DateFormat;
 import java.util.Date;
 import java.util.List;
+import java.io.File;
 
 import android.graphics.Typeface;
 import android.os.Handler;
@@ -519,10 +520,14 @@ public class GameActivity extends Activity {
                 openQuickOverlay(); return true;
             }
             if (PreferenceManager.getDefaultSharedPreferences(this).getBoolean(PREF_GAMEPAD_SWAP_AB, false)) {
-                if (keyCode == KeyEvent.KEYCODE_BUTTON_A)
-                    return mWebView.dispatchKeyEvent(KeyEvent.changeKeyCode(event, KeyEvent.KEYCODE_BUTTON_B));
-                if (keyCode == KeyEvent.KEYCODE_BUTTON_B)
-                    return mWebView.dispatchKeyEvent(KeyEvent.changeKeyCode(event, KeyEvent.KEYCODE_BUTTON_A));
+                if (keyCode == KeyEvent.KEYCODE_BUTTON_A || keyCode == KeyEvent.KEYCODE_BUTTON_B) {
+                    int mappedCode = keyCode == KeyEvent.KEYCODE_BUTTON_A
+                            ? KeyEvent.KEYCODE_BUTTON_B : KeyEvent.KEYCODE_BUTTON_A;
+                    KeyEvent mapped = new KeyEvent(event.getDownTime(), event.getEventTime(),
+                            event.getAction(), mappedCode, event.getRepeatCount(), event.getMetaState(),
+                            event.getDeviceId(), event.getScanCode(), event.getFlags(), event.getSource());
+                    return mWebView.dispatchKeyEvent(mapped);
+                }
             }
             return mWebView.dispatchKeyEvent(event);
         }
@@ -536,13 +541,26 @@ public class GameActivity extends Activity {
     public boolean dispatchGenericMotionEvent(MotionEvent event) {
         if (event.isFromSource(SOURCE_JOYSTICK) || event.isFromSource(SOURCE_GAMEPAD)) {
             onPhysicalGamepadInput();
-            MotionEvent filtered = MotionEvent.obtain(event);
-            float x = filtered.getAxisValue(MotionEvent.AXIS_X);
-            float y = filtered.getAxisValue(MotionEvent.AXIS_Y);
-            if (Math.sqrt(x*x + y*y) < LEFT_STICK_DEADZONE) {
-                filtered.setAxisValue(MotionEvent.AXIS_X, 0f);
-                filtered.setAxisValue(MotionEvent.AXIS_Y, 0f);
+            MotionEvent.PointerProperties[] properties = new MotionEvent.PointerProperties[event.getPointerCount()];
+            MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[event.getPointerCount()];
+            for (int i = 0; i < event.getPointerCount(); i++) {
+                properties[i] = new MotionEvent.PointerProperties();
+                event.getPointerProperties(i, properties[i]);
+                coords[i] = new MotionEvent.PointerCoords();
+                event.getPointerCoords(i, coords[i]);
             }
+            float x = event.getAxisValue(MotionEvent.AXIS_X);
+            float y = event.getAxisValue(MotionEvent.AXIS_Y);
+            if (Math.sqrt(x*x + y*y) < LEFT_STICK_DEADZONE) {
+                for (MotionEvent.PointerCoords coord : coords) {
+                    coord.setAxisValue(MotionEvent.AXIS_X, 0f);
+                    coord.setAxisValue(MotionEvent.AXIS_Y, 0f);
+                }
+            }
+            MotionEvent filtered = MotionEvent.obtain(event.getDownTime(), event.getEventTime(),
+                    event.getAction(), event.getPointerCount(), properties, coords, event.getMetaState(),
+                    event.getButtonState(), event.getXPrecision(), event.getYPrecision(),
+                    event.getDeviceId(), event.getEdgeFlags(), event.getSource(), event.getFlags());
             mWebView.dispatchGenericMotionEvent(filtered);
             filtered.recycle();
             return true;
