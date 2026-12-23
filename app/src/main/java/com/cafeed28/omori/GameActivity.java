@@ -255,7 +255,7 @@ public class GameActivity extends Activity {
     private void setVirtualPadVisible(boolean visible) {
         mVirtualPadVisible = visible;
         if (mWebView == null) return;
-        String script = "(function(){var q='#virtual-gamepad,.virtual-gamepad,.virtualGamepad,[data-virtual-gamepad],.virtual-gamepad-container,#virtual-gamepad-container';"
+        String script = "(function(){var q='.pad,#virtual-gamepad,.virtual-gamepad,.virtualGamepad,[data-virtual-gamepad],.virtual-gamepad-container,#virtual-gamepad-container';"
                 + "document.querySelectorAll(q).forEach(function(n){n.style.display=" + (visible ? "''" : "'none'")
                 + ";n.style.pointerEvents=" + (visible ? "''" : "'none'") + ";});"
                 + "window.dispatchEvent(new CustomEvent('omori-virtual-pad-visibility',{detail:{visible:" + visible + "}}));})();";
@@ -349,7 +349,9 @@ public class GameActivity extends Activity {
     private void applyGameAudioMute() {
         if (mWebView == null) return;
         String js = "(function(){var m=" + mAudioMuted + ";"
-                + "if(window.WebAudio&&WebAudio._masterGainNode&&WebAudio._masterGainNode.gain)WebAudio._masterGainNode.gain.value=m?0:1;"
+                + "if(window.WebAudio&&WebAudio._masterGainNode&&WebAudio._masterGainNode.gain){"
+                + "var g=WebAudio._masterGainNode.gain;if(typeof window.__omoriOriginalMasterGain==='undefined')window.__omoriOriginalMasterGain=g.value;"
+                + "g.value=m?0:window.__omoriOriginalMasterGain;}"
                 + "if(window.Howler&&Howler.mute)Howler.mute(m);"
                 + "document.querySelectorAll('audio,video').forEach(function(e){e.muted=m;});})();";
         mWebView.evaluateJavascript(js, null);
