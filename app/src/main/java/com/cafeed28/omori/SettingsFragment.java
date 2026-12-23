@@ -398,14 +398,23 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     }
 
     private void showSaveManager() {
-        new AlertDialog.Builder(requireContext())
-                .setTitle("Save Manager")
-                .setItems(new String[]{"Create backup now", "Restore a backup"}, (dialog, which) -> {
-                    if (which == 0) createManualBackup();
-                    else showBackupList();
-                })
+        java.util.List<File> backups = SaveManager.listBackups(requireContext());
+        CharSequence[] labels = new CharSequence[backups.size()];
+        for (int i = 0; i < backups.size(); i++) {
+            File backup = backups.get(i);
+            labels[i] = java.text.DateFormat.getDateTimeInstance().format(
+                    new java.util.Date(backup.lastModified())) + "  ·  " + backup.getName();
+        }
+        AlertDialog dialog = new AlertDialog.Builder(requireContext())
+                .setTitle("Save Backup Manager")
+                .setItems(labels, (d, which) -> confirmRestore(backups.get(which)))
+                .setPositiveButton("Backup Now", (d, which) -> createManualBackup())
                 .setNegativeButton("Close", null)
-                .show();
+                .create();
+        dialog.show();
+        if (backups.isEmpty()) {
+            dialog.setMessage("No backups yet. Select Backup Now to create the first snapshot.");
+        }
     }
 
     private void createManualBackup() {
@@ -445,7 +454,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
         CharSequence[] labels = new CharSequence[backups.size()];
         for (int i = 0; i < backups.size(); i++) {
-            labels[i] = backups.get(i).getName();
+            File backup = backups.get(i);
+            labels[i] = java.text.DateFormat.getDateTimeInstance().format(
+                    new java.util.Date(backup.lastModified())) + "  ·  " + backup.getName();
         }
         new AlertDialog.Builder(requireContext())
                 .setTitle("Choose a backup")
