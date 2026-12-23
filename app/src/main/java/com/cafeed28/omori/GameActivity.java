@@ -46,6 +46,7 @@ public class GameActivity extends Activity {
     private boolean mActivityResumed;
     private final Handler mAchievementHandler = new Handler(Looper.getMainLooper());
     private boolean mOverlayOpen, mKeepGamePaused, mSelectPressed, mStartPressed, mAudioMuted;
+    private boolean mAchievementActivityPending;
     private boolean mVirtualPadVisible = true;
     private View mQuickOverlayButton;
     private static final float LEFT_STICK_DEADZONE = 0.15f;
@@ -319,6 +320,7 @@ public class GameActivity extends Activity {
                     switch (which) {
                         case 0:
                             mKeepGamePaused = true;
+                            mAchievementActivityPending = true;
                             startActivity(new Intent(this, AchievementActivity.class));
                             break;
                         case 1:
@@ -464,7 +466,11 @@ public class GameActivity extends Activity {
         mActivityResumed = true;
         if (mSessionStartedAt == 0L) mSessionStartedAt = System.currentTimeMillis();
         GameCompatibility.hideSystemBars(this);
-        GameCompatibility.resumeGame(mWebView);
+        if (mAchievementActivityPending) {
+            mAchievementActivityPending = false;
+            mKeepGamePaused = false;
+        }
+        if (!mOverlayOpen && !mKeepGamePaused) GameCompatibility.resumeGame(mWebView);
     }
 
     @Override
