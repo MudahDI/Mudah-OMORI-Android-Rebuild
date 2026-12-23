@@ -105,6 +105,8 @@ public class AchievementActivity extends Activity {
         categoriesScroll.addView(categories);
         page.addView(categoriesScroll);
 
+        if (BuildConfig.DEBUG) addDebugPanel(page);
+
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         list = new LinearLayout(this);
@@ -112,7 +114,6 @@ public class AchievementActivity extends Activity {
         list.setPadding(0, dp(10), 0, dp(12));
         scroll.addView(list);
         page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        if (BuildConfig.DEBUG) addDebugPanel(page);
         setContentView(page);
 
         search.addTextChangedListener(new TextWatcher() {
