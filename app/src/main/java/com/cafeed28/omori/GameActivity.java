@@ -4,6 +4,9 @@ import static android.view.InputDevice.SOURCE_GAMEPAD;
 import static android.view.InputDevice.SOURCE_JOYSTICK;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+
 import android.app.Dialog;
 import android.os.Bundle;
 import android.os.Build;
@@ -22,6 +25,11 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.preference.PreferenceManager;
+import java.text.DateFormat;
+import java.util.Date;
+import java.util.List;
+
 import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
@@ -37,6 +45,13 @@ public class GameActivity extends Activity {
     private View mAchievementBanner;
     private boolean mActivityResumed;
     private final Handler mAchievementHandler = new Handler(Looper.getMainLooper());
+    private boolean mOverlayOpen, mKeepGamePaused, mSelectPressed, mStartPressed, mAudioMuted;
+    private boolean mVirtualPadVisible = true;
+    private View mQuickOverlayButton;
+    private static final float LEFT_STICK_DEADZONE = 0.15f;
+    private static final String PREF_GAMEPAD_PAD_MODE = "gamepad_virtual_pad_mode";
+    private static final String PREF_GAMEPAD_SWAP_AB = "gamepad_swap_ab";
+    private static final String PREF_AUDIO_MUTED = "quick_audio_muted";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -52,6 +67,10 @@ public class GameActivity extends Activity {
 
         // Draw edge-to-edge into short-edge display cutouts; do not reserve a black margin.
         mWebView.start();
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        mAudioMuted = prefs.getBoolean(PREF_AUDIO_MUTED, false);
+        applyVirtualPadMode();
+        addQuickOverlayButton();
 
         final CharSequence[] menuItems = new CharSequence[] {"Toggle FPS counter", "Toggle touch input", "Edit controls", "Take Screenshot", "Quit game"};
 
@@ -226,6 +245,175 @@ public class GameActivity extends Activity {
         });
     }
 
+
+    private void applyVirtualPadMode() {
+        String mode = PreferenceManager.getDefaultSharedPreferences(this)
+                .getString(PREF_GAMEPAD_PAD_MODE, "auto");
+        setVirtualPadVisible(!"always_hide".equals(mode));
+    }
+
+    private void setVirtualPadVisible(boolean visible) {
+        mVirtualPadVisible = visible;
+        if (mWebView == null) return;
+        String script = "(function(){var q='#virtual-gamepad,.virtual-gamepad,.virtualGamepad,[data-virtual-gamepad],.virtual-gamepad-container,#virtual-gamepad-container';"
+                + "document.querySelectorAll(q).forEach(function(n){n.style.display=" + (visible ? "''" : "'none'")
+                + ";n.style.pointerEvents=" + (visible ? "''" : "'none'") + ";});"
+                + "window.dispatchEvent(new CustomEvent('omori-virtual-pad-visibility',{detail:{visible:" + visible + "}}));})();";
+        mWebView.evaluateJavascript(script, null);
+    }
+
+    private void onPhysicalGamepadInput() {
+        String mode = PreferenceManager.getDefaultSharedPreferences(this)
+                .getString(PREF_GAMEPAD_PAD_MODE, "auto");
+        if ("auto".equals(mode)) setVirtualPadVisible(false);
+    }
+
+    private void onTouchInput() {
+        String mode = PreferenceManager.getDefaultSharedPreferences(this)
+                .getString(PREF_GAMEPAD_PAD_MODE, "auto");
+        if ("auto".equals(mode)) setVirtualPadVisible(true);
+    }
+
+    private void addQuickOverlayButton() {
+        View decor = getWindow().getDecorView();
+        if (!(decor instanceof FrameLayout)) return;
+        FrameLayout root = (FrameLayout) decor;
+        TextView button = new TextView(this);
+        button.setText("⋯");
+        button.setTextSize(23);
+        button.setGravity(Gravity.CENTER);
+        button.setTextColor(Color.WHITE);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.argb(220, 20, 18, 28));
+        bg.setCornerRadius(dp(24));
+        bg.setStroke(dp(1), Color.rgb(224, 67, 91));
+        button.setBackground(bg);
+        button.setElevation(dp(8));
+        button.setFocusable(true);
+        button.setContentDescription("Open quick game menu");
+        button.setOnClickListener(v -> openQuickOverlay());
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.BOTTOM | Gravity.END);
+        lp.setMargins(0, 0, dp(18), dp(18));
+        root.addView(button, lp);
+        mQuickOverlayButton = button;
+        ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
+            Insets safe = insets.getInsets(WindowInsetsCompat.Type.displayCutout()
+                    | WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.mandatorySystemGestures());
+            FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) button.getLayoutParams();
+            p.setMargins(0, 0, Math.max(dp(18), safe.right + dp(12)), Math.max(dp(18), safe.bottom + dp(12)));
+            button.setLayoutParams(p);
+            return insets;
+        });
+        ViewCompat.requestApplyInsets(root);
+    }
+
+    private void openQuickOverlay() {
+        if (mOverlayOpen || isFinishing() || isDestroyed()) return;
+        mOverlayOpen = true;
+        mKeepGamePaused = false;
+        GameCompatibility.pauseGame(mWebView);
+        String[] items = {"Achievements", "Toggle Virtual Pad", "Mute / Unmute Audio", "Save Backup", "Resume"};
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Quick Menu")
+                .setItems(items, (d, which) -> {
+                    switch (which) {
+                        case 0:
+                            mKeepGamePaused = true;
+                            startActivity(new Intent(this, AchievementActivity.class));
+                            break;
+                        case 1:
+                            setVirtualPadVisible(!mVirtualPadVisible);
+                            break;
+                        case 2:
+                            mAudioMuted = !mAudioMuted;
+                            PreferenceManager.getDefaultSharedPreferences(this).edit()
+                                    .putBoolean(PREF_AUDIO_MUTED, mAudioMuted).apply();
+                            applyGameAudioMute();
+                            break;
+                        case 3:
+                            mKeepGamePaused = true;
+                            showQuickBackupManager();
+                            break;
+                        default:
+                            break;
+                    }
+                }).create();
+        dialog.setOnDismissListener(d -> {
+            mOverlayOpen = false;
+            if (!mKeepGamePaused && mActivityResumed && !isFinishing() && !isDestroyed())
+                GameCompatibility.resumeGame(mWebView);
+        });
+        dialog.show();
+    }
+
+    private void applyGameAudioMute() {
+        if (mWebView == null) return;
+        String js = "(function(){var m=" + mAudioMuted + ";"
+                + "if(window.WebAudio&&WebAudio._masterGainNode&&WebAudio._masterGainNode.gain)WebAudio._masterGainNode.gain.value=m?0:1;"
+                + "if(window.Howler&&Howler.mute)Howler.mute(m);"
+                + "document.querySelectorAll('audio,video').forEach(function(e){e.muted=m;});})();";
+        mWebView.evaluateJavascript(js, null);
+    }
+
+    private void showQuickBackupManager() {
+        AlertDialog manager = new AlertDialog.Builder(this).setTitle("Save Backup Manager")
+                .setItems(new String[]{"Backup Now", "Restore Backup"}, (d, which) -> {
+                    if (which == 0) runQuickBackup();
+                    else showQuickRestoreList();
+                }).setNegativeButton("Close", null).create();
+        manager.setOnDismissListener(d -> {
+            mKeepGamePaused = false;
+            if (mActivityResumed && !isFinishing() && !isDestroyed()) GameCompatibility.resumeGame(mWebView);
+        });
+        manager.show();
+    }
+
+    private void runQuickBackup() {
+        new Thread(() -> {
+            String message;
+            try {
+                File backup = SaveManager.createBackup(getApplicationContext(), "quick");
+                message = backup == null ? "No save data found." : "Backup created: " + backup.getName();
+            } catch (Exception e) { message = "Backup failed: " + e.getMessage(); }
+            final String result = message;
+            runOnUiThread(() -> Toast.makeText(this, result, Toast.LENGTH_LONG).show());
+        }).start();
+    }
+
+    private void showQuickRestoreList() {
+        List<File> backups = SaveManager.listBackups(this);
+        if (backups.isEmpty()) {
+            Toast.makeText(this, "No backups available.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] labels = new String[backups.size()];
+        for (int i=0;i<backups.size();i++) {
+            File file=backups.get(i);
+            labels[i]=DateFormat.getDateTimeInstance().format(new Date(file.lastModified()))+" · "+file.getName();
+        }
+        new AlertDialog.Builder(this).setTitle("Choose backup").setItems(labels,
+                (d, which) -> confirmQuickRestore(backups.get(which))).setNegativeButton("Cancel", null).show();
+    }
+
+    private void confirmQuickRestore(File backup) {
+        new AlertDialog.Builder(this).setTitle("Overwrite active save?")
+                .setMessage("The selected backup will replace the active OMORI save. A safety backup is created first.\n\n"+backup.getName())
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Restore", (d, which) -> new Thread(() -> {
+                    String message;
+                    try { SaveManager.restoreBackup(getApplicationContext(), backup); message="Backup restored. Restart the game to apply it."; }
+                    catch (Exception e) { message="Restore failed: "+e.getMessage(); }
+                    final String result=message;
+                    runOnUiThread(() -> Toast.makeText(this,result,Toast.LENGTH_LONG).show());
+                }).start()).show();
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) onTouchInput();
+        return super.dispatchTouchEvent(event);
+    }
+
     private int dp(float value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
@@ -298,24 +486,48 @@ public class GameActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event.isFromSource(SOURCE_GAMEPAD)) {
+        if (event.isFromSource(SOURCE_GAMEPAD) || event.isFromSource(SOURCE_JOYSTICK)) {
+            onPhysicalGamepadInput();
             int keyCode = event.getKeyCode();
-            if (keyCode == KeyEvent.KEYCODE_BUTTON_MODE) {
-                if (event.getAction() == KeyEvent.ACTION_UP) {
-                    onBackPressed();
+            if (keyCode == KeyEvent.KEYCODE_BUTTON_SELECT || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
+                boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+                if (keyCode == KeyEvent.KEYCODE_BUTTON_SELECT) mSelectPressed = down;
+                else mStartPressed = down;
+                if (down && mSelectPressed && mStartPressed) {
+                    mSelectPressed = false; mStartPressed = false; openQuickOverlay(); return true;
                 }
-            } else {
-                mWebView.dispatchKeyEvent(event);
+                if (mOverlayOpen) return true;
             }
-            return true;
+            if (keyCode == KeyEvent.KEYCODE_BUTTON_MODE && event.getAction() == KeyEvent.ACTION_UP) {
+                openQuickOverlay(); return true;
+            }
+            if (PreferenceManager.getDefaultSharedPreferences(this).getBoolean(PREF_GAMEPAD_SWAP_AB, false)) {
+                if (keyCode == KeyEvent.KEYCODE_BUTTON_A)
+                    return mWebView.dispatchKeyEvent(KeyEvent.changeKeyCode(event, KeyEvent.KEYCODE_BUTTON_B));
+                if (keyCode == KeyEvent.KEYCODE_BUTTON_B)
+                    return mWebView.dispatchKeyEvent(KeyEvent.changeKeyCode(event, KeyEvent.KEYCODE_BUTTON_A));
+            }
+            return mWebView.dispatchKeyEvent(event);
+        }
+        if (event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE && event.getAction() == KeyEvent.ACTION_UP) {
+            openQuickOverlay(); return true;
         }
         return super.dispatchKeyEvent(event);
     }
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent event) {
-        if (event.isFromSource(SOURCE_JOYSTICK)) {
-            mWebView.dispatchGenericMotionEvent(event);
+        if (event.isFromSource(SOURCE_JOYSTICK) || event.isFromSource(SOURCE_GAMEPAD)) {
+            onPhysicalGamepadInput();
+            MotionEvent filtered = MotionEvent.obtain(event);
+            float x = filtered.getAxisValue(MotionEvent.AXIS_X);
+            float y = filtered.getAxisValue(MotionEvent.AXIS_Y);
+            if (Math.sqrt(x*x + y*y) < LEFT_STICK_DEADZONE) {
+                filtered.setAxisValue(MotionEvent.AXIS_X, 0f);
+                filtered.setAxisValue(MotionEvent.AXIS_Y, 0f);
+            }
+            mWebView.dispatchGenericMotionEvent(filtered);
+            filtered.recycle();
             return true;
         }
         return super.dispatchGenericMotionEvent(event);
