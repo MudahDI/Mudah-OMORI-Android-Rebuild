@@ -15,9 +15,17 @@ if marker in source:
 source += r"""
 
 /* MudahDI: OMORI achievement toast — top center */
+.nwcompat-gamepad {
+    box-sizing: border-box !important;
+    padding-top: max(env(safe-area-inset-top, 0px), var(--omori-safe-area-top, 0px)) !important;
+    padding-right: max(env(safe-area-inset-right, 0px), var(--omori-safe-area-right, 0px)) !important;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--omori-safe-area-bottom, 0px)) !important;
+    padding-left: max(env(safe-area-inset-left, 0px), var(--omori-safe-area-left, 0px)) !important;
+}
+
 .nwcompat-achievement-area {
     position: fixed !important;
-    top: calc(env(safe-area-inset-top, 0px) + 14px) !important;
+    top: calc(max(env(safe-area-inset-top, 0px), var(--omori-safe-area-top, 0px)) + 14px) !important;
     right: auto !important;
     bottom: auto !important;
     left: 50% !important;
@@ -26,7 +34,7 @@ source += r"""
     flex-direction: column !important;
     align-items: center !important;
     gap: 8px !important;
-    width: min(560px, calc(100vw - 32px)) !important;
+    width: min(560px, calc(100vw - max(env(safe-area-inset-left, 0px), var(--omori-safe-area-left, 0px)) - max(env(safe-area-inset-right, 0px), var(--omori-safe-area-right, 0px)) - 32px)) !important;
     max-height: 42vh !important;
     overflow: visible !important;
     z-index: 2147483000 !important;

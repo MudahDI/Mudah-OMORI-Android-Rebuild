@@ -17,9 +17,14 @@ public final class AchievementRuntimeBridge {
     @JavascriptInterface
     public void unlock(String id) {
         if (id == null || id.length() > 80) return;
-        if (AchievementManager.unlock(activity, id)) {
-            Debug.i().log(Log.INFO, "achievement unlocked by game runtime: %s", id);
-            activity.showAchievementUnlocked(id);
+        String localId = AchievementManager.resolveExternalId(id);
+        if (localId == null) {
+            if (BuildConfig.DEBUG) Debug.i().log(Log.WARN, "unknown achievement ID from runtime: %s", id);
+            return;
+        }
+        if (AchievementManager.unlock(activity, localId)) {
+            Debug.i().log(Log.INFO, "achievement unlocked by game runtime: %s -> %s", id, localId);
+            activity.showAchievementUnlocked(localId);
         }
     }
 
