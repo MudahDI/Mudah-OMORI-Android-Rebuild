@@ -3,10 +3,13 @@ package com.cafeed28.omori;
 import android.app.Activity;
 import android.os.Build;
 import android.view.Display;
+import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.WebView;
 
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -70,9 +73,8 @@ public final class GameCompatibility {
             }
         }
 
-        // Ask Android for 60 Hz through both the preferred mode ID and the
-        // legacy preferred refresh-rate hint. The WebView frame loop is capped
-        // separately by the early NWCompat requestAnimationFrame shim.
+        // Ask Android for the requested refresh rate through both the preferred
+        // mode ID and the legacy preferred refresh-rate hint.
         attributes.preferredRefreshRate = targetRate;
         if (bestMode != null && bestDifference <= 2.0f) {
             attributes.preferredDisplayModeId = bestMode.getModeId();
@@ -80,6 +82,37 @@ public final class GameCompatibility {
             attributes.preferredDisplayModeId = 0;
         }
         window.setAttributes(attributes);
+    }
+
+    public static void configureSafeArea(WebView webView) {
+        if (webView == null) return;
+
+        ViewCompat.setOnApplyWindowInsetsListener(webView, (view, windowInsets) -> {
+            int insetTypes = WindowInsetsCompat.Type.displayCutout()
+                    | WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.mandatorySystemGestures();
+            Insets insets = windowInsets.getInsets(insetTypes);
+            float density = view.getResources().getDisplayMetrics().density;
+            int left = Math.round(insets.left / density);
+            int top = Math.round(insets.top / density);
+            int right = Math.round(insets.right / density);
+            int bottom = Math.round(insets.bottom / density);
+
+            String script = "(function(){"
+                    + "var root=document.documentElement;if(!root)return;"
+                    + "var values={left:" + left + ",top:" + top
+                    + ",right:" + right + ",bottom:" + bottom + "};"
+                    + "Object.keys(values).forEach(function(edge){"
+                    + "var value=values[edge]+'px';"
+                    + "root.style.setProperty('--omori-safe-area-'+edge,value);"
+                    + "root.style.setProperty('--safe-area-inset-'+edge,value);"
+                    + "});"
+                    + "window.dispatchEvent(new CustomEvent('omori-safe-area-change',{detail:values}));"
+                    + "})();";
+            webView.evaluateJavascript(script, null);
+            return windowInsets;
+        });
+        ViewCompat.requestApplyInsets(webView);
     }
 
     public static void hideSystemBars(Activity activity) {
@@ -96,17 +129,20 @@ public final class GameCompatibility {
         webView.resumeTimers();
         webView.onResume();
         webView.evaluateJavascript(
-                "if(window.nw&&window.nw.Window){window.nw.Window.get().dispatchEvent(new Event('restore'));}",
+                "if(window.nw&&window.nw.Window){window.nw.Window.get().dispatchEvent(new Event('restore'));}"
+                        + "window.dispatchEvent(new Event('omori-native-resume'));",
                 null);
     }
 
     public static void pauseGame(WebView webView) {
         if (webView == null) return;
+        // Queue the game/audio pause notification first, but never make Android's
+        // Activity pause lifecycle depend on a JavaScript callback.
         webView.evaluateJavascript(
-                "if(window.nw&&window.nw.Window){window.nw.Window.get().dispatchEvent(new Event('minimize'));}",
-                value -> {
-                    webView.onPause();
-                    webView.pauseTimers();
-                });
+                "if(window.nw&&window.nw.Window){window.nw.Window.get().dispatchEvent(new Event('minimize'));}"
+                        + "window.dispatchEvent(new Event('omori-native-pause'));",
+                null);
+        webView.onPause();
+        webView.pauseTimers();
     }
 }
