@@ -112,6 +112,7 @@ public class AchievementActivity extends Activity {
         list.setPadding(0, dp(10), 0, dp(12));
         scroll.addView(list);
         page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (BuildConfig.DEBUG) addDebugPanel(page);
         setContentView(page);
 
         search.addTextChangedListener(new TextWatcher() {
@@ -123,6 +124,72 @@ public class AchievementActivity extends Activity {
     }
 
     @Override protected void onResume() { super.onResume(); AchievementManager.syncFromNwCompat(this); if (list != null) renderList(); }
+
+
+    /** Debug-only tools; this panel is not present in release builds. */
+    private void addDebugPanel(LinearLayout page) {
+        TextView label = text("DEBUG ACHIEVEMENTS", 10, getColor(R.color.app_accent), true);
+        label.setPadding(0, dp(8), 0, dp(4));
+        page.addView(label);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.CENTER_VERTICAL);
+        page.addView(actions);
+
+        Button testToast = new Button(this);
+        testToast.setText("Test Toast");
+        testToast.setAllCaps(false);
+        testToast.setOnClickListener(v ->
+                android.widget.Toast.makeText(this, "Achievement toast test", android.widget.Toast.LENGTH_SHORT).show());
+        actions.addView(testToast, new LinearLayout.LayoutParams(0, dp(44), 1f));
+
+        Button unlockOne = new Button(this);
+        unlockOne.setText("Unlock per Item");
+        unlockOne.setAllCaps(false);
+        unlockOne.setOnClickListener(v -> {
+            List<OmoriAchievementCatalog.Item> items = OmoriAchievementCatalog.all();
+            String[] names = new String[items.size()];
+            for (int i = 0; i < items.size(); i++) names[i] = items.get(i).id + " — " + items.get(i).name;
+            new android.app.AlertDialog.Builder(this).setTitle("Unlock achievement")
+                    .setItems(names, (dialog, which) -> {
+                        OmoriAchievementCatalog.Item item = items.get(which);
+                        boolean changed = AchievementManager.unlock(this, item.id);
+                        android.widget.Toast.makeText(this, changed ? "Unlocked: " + item.name : "Already unlocked",
+                                android.widget.Toast.LENGTH_SHORT).show();
+                        renderList();
+                    }).show();
+        });
+        actions.addView(unlockOne, new LinearLayout.LayoutParams(0, dp(44), 1f));
+
+        LinearLayout bulk = new LinearLayout(this);
+        bulk.setOrientation(LinearLayout.HORIZONTAL);
+        page.addView(bulk);
+
+        Button unlockAll = new Button(this);
+        unlockAll.setText("Unlock All");
+        unlockAll.setAllCaps(false);
+        unlockAll.setOnClickListener(v -> {
+            for (OmoriAchievementCatalog.Item item : OmoriAchievementCatalog.all()) {
+                AchievementManager.setUnlocked(this, item.id, true);
+            }
+            renderList();
+        });
+        bulk.addView(unlockAll, new LinearLayout.LayoutParams(0, dp(44), 1f));
+
+        Button resetAll = new Button(this);
+        resetAll.setText("Reset All");
+        resetAll.setAllCaps(false);
+        resetAll.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
+                .setTitle("Reset achievements?")
+                .setMessage("This clears local achievement unlocks and progress only.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Reset", (dialog, which) -> {
+                    AchievementManager.resetAll(this);
+                    renderList();
+                }).show());
+        bulk.addView(resetAll, new LinearLayout.LayoutParams(0, dp(44), 1f));
+    }
 
     private void renderList() {
         if (list == null) return;
@@ -171,7 +238,8 @@ public class AchievementActivity extends Activity {
 
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView name = text(item.name, 13,
+        String visibleName = item.hidden && !unlocked ? "Hidden achievement" : item.name;
+        TextView name = text(visibleName, 13,
                 getColor(unlocked ? R.color.app_text_primary : R.color.app_text_secondary), true);
         row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
 
@@ -181,13 +249,13 @@ public class AchievementActivity extends Activity {
         row.addView(status);
         card.addView(row);
 
-        if (showDescriptions) {
+        if (showDescriptions && (!item.hidden || unlocked)) {
             TextView description = text(item.description, 12,
                     getColor(R.color.app_text_secondary), false);
             description.setPadding(0, dp(6), 0, 0);
             card.addView(description);
         } else if (!unlocked) {
-            TextView hidden = text("Description hidden to avoid spoilers.", 10,
+            TextView hidden = text(item.hidden ? "Details hidden until unlocked." : "Description hidden to avoid spoilers.", 10,
                     getColor(R.color.app_text_secondary), false);
             hidden.setPadding(0, dp(5), 0, 0);
             card.addView(hidden);

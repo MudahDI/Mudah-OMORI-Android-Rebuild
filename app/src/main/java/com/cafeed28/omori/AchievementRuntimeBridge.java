@@ -18,8 +18,8 @@ public final class AchievementRuntimeBridge {
     public void unlock(String id) {
         if (id == null || id.length() > 80) return;
         if (AchievementManager.unlock(activity, id)) {
-            // NWCompat owns the in-game achievement popup; do not show a second Android banner.
             Debug.i().log(Log.INFO, "achievement unlocked by game runtime: %s", id);
+            activity.showAchievementUnlocked(id);
         }
     }
 

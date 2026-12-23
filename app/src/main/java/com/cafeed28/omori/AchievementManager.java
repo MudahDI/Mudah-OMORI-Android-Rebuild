@@ -13,6 +13,117 @@ public final class AchievementManager {
     private static final String PREFS = "local_achievements";
     private AchievementManager() {}
 
+    private static final Object STATE_LOCK = new Object();
+    private static final String STATE_FILE = "omori-achievements.json";
+
+    private static File stateFile(Context context) {
+        return new File(context.getFilesDir(), STATE_FILE);
+    }
+
+    private static JSONObject readState(Context context) {
+        synchronized (STATE_LOCK) {
+            File file = stateFile(context);
+            if (file.isFile()) {
+                try {
+                    byte[] bytes = Files.readAllBytes(file.toPath());
+                    return new JSONObject(new String(bytes, StandardCharsets.UTF_8));
+                } catch (Exception e) {
+                    if (BuildConfig.DEBUG) Debug.i().log(android.util.Log.ERROR,
+                            "achievement state read failed: %s", e.toString());
+                }
+            }
+
+            // One-time migration from the previous SharedPreferences store.
+            JSONObject migrated = new JSONObject();
+            try {
+                for (java.util.Map.Entry<String, ?> entry : prefs(context).getAll().entrySet()) {
+                    Object value = entry.getValue();
+                    if (value instanceof Boolean || value instanceof Integer
+                            || value instanceof Long || value instanceof Float
+                            || value instanceof String) {
+                        migrated.put(entry.getKey(), value);
+                    }
+                }
+                if (migrated.length() > 0) writeState(context, migrated);
+            } catch (Exception e) {
+                if (BuildConfig.DEBUG) Debug.i().log(android.util.Log.WARN,
+                        "achievement migration failed: %s", e.toString());
+            }
+            return migrated;
+        }
+    }
+
+    private static boolean writeState(Context context, JSONObject state) {
+        synchronized (STATE_LOCK) {
+            File target = stateFile(context);
+            File temp = new File(context.getFilesDir(), STATE_FILE + ".tmp");
+            try {
+                byte[] bytes = state.toString().getBytes(StandardCharsets.UTF_8);
+                try (java.io.FileOutputStream output = new java.io.FileOutputStream(temp)) {
+                    output.write(bytes);
+                    output.getFD().sync();
+                }
+                try {
+                    Files.move(temp.toPath(), target.toPath(),
+                            java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+                    Files.move(temp.toPath(), target.toPath(),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+                return true;
+            } catch (Exception e) {
+                if (BuildConfig.DEBUG) Debug.i().log(android.util.Log.ERROR,
+                        "achievement state write failed: %s", e.toString());
+                // Keep the previous committed file intact if the temp write fails.
+                return false;
+            } finally {
+                if (temp.exists()) temp.delete();
+            }
+        }
+    }
+
+    private static void syncLegacyToFile(Context context) {
+        synchronized (STATE_LOCK) {
+            JSONObject state = readState(context);
+            SharedPreferences legacy = prefs(context);
+            boolean changed = false;
+            for (OmoriAchievementCatalog.Item item : OmoriAchievementCatalog.all()) {
+                if (legacy.getBoolean(item.id, false) && !state.optBoolean(item.id, false)) {
+                    try {
+                        state.put(item.id, true);
+                        state.put(item.id + "_at", legacy.getLong(item.id + "_at",
+                                System.currentTimeMillis()));
+                        changed = true;
+                    } catch (org.json.JSONException ignored) {}
+                }
+            }
+            if (changed) writeState(context, state);
+        }
+    }
+
+    public static void resetAll(Context context) {
+        synchronized (STATE_LOCK) {
+            JSONObject state = readState(context);
+            java.util.Iterator<String> keys = state.keys();
+            java.util.List<String> remove = new java.util.ArrayList<>();
+            while (keys.hasNext()) {
+                String key = keys.next();
+                if (key.startsWith("progress_")) remove.add(key);
+            }
+            for (OmoriAchievementCatalog.Item item : OmoriAchievementCatalog.all()) {
+                remove.add(item.id);
+                remove.add(item.id + "_at");
+            }
+            for (String key : remove) state.remove(key);
+            writeState(context, state);
+            SharedPreferences.Editor edit = prefs(context).edit();
+            for (String key : remove) edit.remove(key);
+            edit.apply();
+        }
+    }
+
+
     private static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
@@ -20,20 +131,40 @@ public final class AchievementManager {
     /** Returns true only for the first unlock, so notifications cannot repeat. */
     public static boolean unlock(Context context, String id) {
         if (id == null || OmoriAchievementCatalog.find(id) == null) return false;
-        SharedPreferences p = prefs(context);
-        if (p.getBoolean(id, false)) return false;
-        boolean saved = p.edit().putBoolean(id, true)
-                .putLong(id + "_at", System.currentTimeMillis()).commit();
-        return saved && p.getBoolean(id, false);
+        synchronized (STATE_LOCK) {
+            JSONObject state = readState(context);
+            if (state.optBoolean(id, false)) return false;
+            long unlockedAt = System.currentTimeMillis();
+            try {
+                state.put(id, true);
+                state.put(id + "_at", unlockedAt);
+            } catch (org.json.JSONException e) {
+                return false;
+            }
+            if (!writeState(context, state)) return false;
+            prefs(context).edit().putBoolean(id, true).putLong(id + "_at", unlockedAt).apply();
+            return true;
+        }
     }
 
     public static void setUnlocked(Context context, String id, boolean unlocked) {
-        SharedPreferences p = prefs(context);
-        boolean previous = p.getBoolean(id, false);
-        SharedPreferences.Editor edit = p.edit().putBoolean(id, unlocked);
-        if (unlocked && !previous) edit.putLong(id + "_at", System.currentTimeMillis());
-        if (!unlocked) edit.remove(id + "_at");
-        edit.apply();
+        if (id == null || OmoriAchievementCatalog.find(id) == null) return;
+        synchronized (STATE_LOCK) {
+            JSONObject state = readState(context);
+            boolean previous = state.optBoolean(id, false);
+            try {
+                state.put(id, unlocked);
+                if (unlocked && !previous) state.put(id + "_at", System.currentTimeMillis());
+                if (!unlocked) state.remove(id + "_at");
+            } catch (org.json.JSONException e) {
+                return;
+            }
+            if (!writeState(context, state)) return;
+            SharedPreferences.Editor edit = prefs(context).edit().putBoolean(id, unlocked);
+            if (unlocked) edit.putLong(id + "_at", state.optLong(id + "_at", System.currentTimeMillis()));
+            else edit.remove(id + "_at");
+            edit.apply();
+        }
     }
 
     /**
@@ -162,7 +293,10 @@ public final class AchievementManager {
                 edit.putBoolean(localId, true).putLong(localId + "_at", unlockedAt);
                 imported++;
             }
-            if (imported > 0) edit.commit();
+            if (imported > 0) {
+                edit.commit();
+                syncLegacyToFile(context);
+            }
             if (BuildConfig.DEBUG) Debug.i().log(android.util.Log.DEBUG,
                     "nwcompat achievement sync: imported %d flags from %s", imported, config.getAbsolutePath());
             return imported;
@@ -179,11 +313,19 @@ public final class AchievementManager {
     }
 
     public static boolean isUnlocked(Context context, String id) {
-        return prefs(context).getBoolean(id, false);
+        if (id == null || OmoriAchievementCatalog.find(id) == null) return false;
+        synchronized (STATE_LOCK) {
+            JSONObject state = readState(context);
+            return state.optBoolean(id, prefs(context).getBoolean(id, false));
+        }
     }
 
     public static long getUnlockedAt(Context context, String id) {
-        return prefs(context).getLong(id + "_at", 0L);
+        if (id == null) return 0L;
+        synchronized (STATE_LOCK) {
+            JSONObject state = readState(context);
+            return state.optLong(id + "_at", prefs(context).getLong(id + "_at", 0L));
+        }
     }
 
     public static void sessionStarted(Context context) {
@@ -218,10 +360,13 @@ public final class AchievementManager {
     }
 
     public static int getUnlockedCount(Context context) {
-        int count = 0;
-        for (OmoriAchievementCatalog.Item item : OmoriAchievementCatalog.all()) {
-            if (isUnlocked(context, item.id)) count++;
+        synchronized (STATE_LOCK) {
+            JSONObject state = readState(context);
+            int count = 0;
+            for (OmoriAchievementCatalog.Item item : OmoriAchievementCatalog.all()) {
+                if (state.optBoolean(item.id, prefs(context).getBoolean(item.id, false))) count++;
+            }
+            return count;
         }
-        return count;
     }
 }
