@@ -101,6 +101,7 @@ public class OmoWebView extends WebView {
             if (url != null && url.startsWith("http://game/")) {
                 injectAchievementRuntime();
                 injectVisualSettings();
+                GameCompatibility.applySafeArea(view);
             }
         }
 
