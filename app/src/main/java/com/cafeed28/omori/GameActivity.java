@@ -45,6 +45,7 @@ public class GameActivity extends Activity {
 
         mWebView = findViewById(R.id.webView);
         mWebView.setOnCloseWindowListener(this::finishAndRemoveTask);
+        GameCompatibility.configureSafeArea(mWebView);
 
         // Draw edge-to-edge into short-edge display cutouts; do not reserve a black margin.
         mWebView.start();

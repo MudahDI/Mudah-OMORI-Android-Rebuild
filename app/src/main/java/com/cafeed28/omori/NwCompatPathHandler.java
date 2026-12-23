@@ -21,12 +21,58 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class NwCompatPathHandler {
     private final String TAG = this.getClass().getSimpleName();
 
     private final AssetManager mAssets;
     private final String mDirectory;
+
+    // Install before game scripts so every Web Audio context can be tracked.
+    private static final String AUDIO_LIFECYCLE_SCRIPT =
+            "(function(){"
+            + "if(window.__omoriAudioLifecycleInstalled)return;"
+            + "window.__omoriAudioLifecycleInstalled=true;"
+            + "var contexts=new Set(),running=new Set(),paused=false;"
+            + "function wrap(name){var Native=window[name];"
+            + "if(typeof Native!=='function'||Native.__omoriWrapped)return;"
+            + "var Wrapped=new Proxy(Native,{construct:function(target,args){"
+            + "var context=Reflect.construct(target,args,target);contexts.add(context);"
+            + "if(paused){try{context.suspend().catch(function(){});}catch(e){}}"
+            + "return context;}});"
+            + "try{Object.defineProperty(Wrapped,'__omoriWrapped',{value:true});window[name]=Wrapped;}catch(e){}"
+            + "}"
+            + "wrap('AudioContext');"
+            + "if(window.AudioContext)window.webkitAudioContext=window.AudioContext;"
+            + "window.addEventListener('omori-native-pause',function(){"
+            + "if(paused)return;paused=true;running.clear();"
+            + "contexts.forEach(function(context){if(context.state==='running'){"
+            + "running.add(context);try{context.suspend().catch(function(){});}catch(e){}}});"
+            + "});"
+            + "window.addEventListener('omori-native-resume',function(){"
+            + "if(!paused)return;paused=false;"
+            + "running.forEach(function(context){try{context.resume().catch(function(){});}catch(e){}});"
+            + "running.clear();"
+            + "});"
+            + "})();";
+
+    private static InputStream injectAudioLifecycle(InputStream source) throws IOException {
+        byte[] original;
+        try (InputStream input = source) {
+            original = input.readAllBytes();
+        }
+        String html = new String(original, StandardCharsets.UTF_8);
+        Matcher head = Pattern.compile("(?i)<head\\b[^>]*>").matcher(html);
+        if (!head.find()) return new ByteArrayInputStream(original);
+
+        String scriptTag = "<script>" + AUDIO_LIFECYCLE_SCRIPT + "</script>";
+        StringBuffer injected = new StringBuffer(html.length() + scriptTag.length());
+        head.appendReplacement(injected, Matcher.quoteReplacement(head.group() + scriptTag));
+        head.appendTail(injected);
+        return new ByteArrayInputStream(injected.toString().getBytes(StandardCharsets.UTF_8));
+    }
 
     private static final List<String> mOneLoaderBlockList = Arrays.asList(
             "js/libs/pixi.js",
@@ -133,6 +179,14 @@ public class NwCompatPathHandler {
             if (is == null) {
                 Debug.i().log(Log.INFO, "%s: file not found: '%s' ('%s')", TAG, path, mDirectory);
                 return null;
+            }
+        }
+
+        if ("index.html".equals(path) || "index-oneloader.html".equals(path)) {
+            try {
+                is = injectAudioLifecycle(is);
+            } catch (IOException e) {
+                Debug.i().log(Log.WARN, "could not inject Web Audio lifecycle handler: %s", e.toString());
             }
         }
 
