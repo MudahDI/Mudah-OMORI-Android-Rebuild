@@ -210,8 +210,12 @@ public class AchievementActivity extends Activity {
         }
         if (event.isFromSource(android.view.InputDevice.SOURCE_GAMEPAD)
                 && code == android.view.KeyEvent.KEYCODE_BUTTON_A) {
-            return super.dispatchKeyEvent(android.view.KeyEvent.changeKeyCode(
-                    event, android.view.KeyEvent.KEYCODE_DPAD_CENTER));
+            android.view.KeyEvent mapped = new android.view.KeyEvent(event.getDownTime(),
+                    event.getEventTime(), event.getAction(),
+                    android.view.KeyEvent.KEYCODE_DPAD_CENTER, event.getRepeatCount(),
+                    event.getMetaState(), event.getDeviceId(), event.getScanCode(),
+                    event.getFlags(), event.getSource());
+            return super.dispatchKeyEvent(mapped);
         }
         return super.dispatchKeyEvent(event);
     }
