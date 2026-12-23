@@ -97,11 +97,13 @@ public final class GameCompatibility {
                     | WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.mandatorySystemGestures();
             Insets insets = windowInsets.getInsets(insetTypes);
+            Insets systemBars = windowInsets.getInsetsIgnoringVisibility(
+                    WindowInsetsCompat.Type.systemBars());
             float density = view.getResources().getDisplayMetrics().density;
-            int left = Math.round(insets.left / density);
-            int top = Math.round(insets.top / density);
-            int right = Math.round(insets.right / density);
-            int bottom = Math.round(insets.bottom / density);
+            int left = Math.round(Math.max(insets.left, systemBars.left) / density);
+            int top = Math.round(Math.max(insets.top, systemBars.top) / density);
+            int right = Math.round(Math.max(insets.right, systemBars.right) / density);
+            int bottom = Math.round(Math.max(insets.bottom, systemBars.bottom) / density);
 
             String script = "(function(){"
                     + "var root=document.documentElement;if(!root)return;"
