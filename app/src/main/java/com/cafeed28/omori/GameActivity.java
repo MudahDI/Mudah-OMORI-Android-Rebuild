@@ -503,9 +503,14 @@ public class GameActivity extends Activity {
             int keyCode = event.getKeyCode();
             if (keyCode == KeyEvent.KEYCODE_BUTTON_SELECT || keyCode == KeyEvent.KEYCODE_BUTTON_START) {
                 boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
-                if (keyCode == KeyEvent.KEYCODE_BUTTON_SELECT) mSelectPressed = down;
-                else mStartPressed = down;
-                if (down && mSelectPressed && mStartPressed) {
+                if (down && event.getRepeatCount() == 0) {
+                    if (keyCode == KeyEvent.KEYCODE_BUTTON_SELECT) mSelectPressed = true;
+                    else mStartPressed = true;
+                } else if (event.getAction() == KeyEvent.ACTION_UP) {
+                    if (keyCode == KeyEvent.KEYCODE_BUTTON_SELECT) mSelectPressed = false;
+                    else mStartPressed = false;
+                }
+                if (down && event.getRepeatCount() == 0 && mSelectPressed && mStartPressed) {
                     mSelectPressed = false; mStartPressed = false; openQuickOverlay(); return true;
                 }
                 if (mOverlayOpen) return true;
