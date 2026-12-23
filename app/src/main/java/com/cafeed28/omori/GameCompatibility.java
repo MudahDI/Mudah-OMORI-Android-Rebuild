@@ -8,6 +8,9 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.WebView;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -16,6 +19,8 @@ import androidx.core.view.WindowInsetsControllerCompat;
 
 /** Android-specific window and WebView lifecycle handling for the game session. */
 public final class GameCompatibility {
+    private static final Map<WebView, String> SAFE_AREA_SCRIPTS = new WeakHashMap<>();
+
     private GameCompatibility() {}
 
     public static void configureWindow(Activity activity, String refreshRatePreference) {
@@ -109,10 +114,23 @@ public final class GameCompatibility {
                     + "});"
                     + "window.dispatchEvent(new CustomEvent('omori-safe-area-change',{detail:values}));"
                     + "})();";
+            synchronized (SAFE_AREA_SCRIPTS) {
+                SAFE_AREA_SCRIPTS.put(webView, script);
+            }
             webView.evaluateJavascript(script, null);
             return windowInsets;
         });
         ViewCompat.requestApplyInsets(webView);
+    }
+
+    /** Reapplies the latest insets after each page navigation. */
+    public static void applySafeArea(WebView webView) {
+        if (webView == null) return;
+        String script;
+        synchronized (SAFE_AREA_SCRIPTS) {
+            script = SAFE_AREA_SCRIPTS.get(webView);
+        }
+        if (script != null) webView.evaluateJavascript(script, null);
     }
 
     public static void hideSystemBars(Activity activity) {
