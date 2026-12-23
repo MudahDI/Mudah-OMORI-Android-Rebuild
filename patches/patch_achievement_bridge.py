@@ -15,16 +15,38 @@ if marker in source:
 needle = """        nwcompat.savedData.achievements[id] = true;
         nwcompat.saveData();"""
 replacement = needle + """
+        let androidBridgeConnected = false;
         """ + marker + """
         try {
             if (typeof window !== "undefined" && window.omoriAchievements
                     && typeof window.omoriAchievements.unlock === "function") {
                 window.omoriAchievements.unlock(id);
+                androidBridgeConnected = true;
             }
         } catch (error) {
             console.error("Android achievement bridge failed:", error);
         }"""
 if source.count(needle) != 1:
     raise SystemExit("Expected one greenworks activation save block; refusing an unsafe patch")
-path.write_text(source.replace(needle, replacement), encoding="utf-8")
+source = source.replace(needle, replacement)
+toast_needle = """        const el = nwcompat.createAchievementElement(info.name, info.description, info.img, id);
+        document.querySelector(".nwcompat-achievement-area").appendChild(el);
+
+        setTimeout(() => {
+            document.getElementById(id)?.remove();
+        }, 5000);"""
+toast_replacement = """        // Android renders the same non-interactive toast natively when its bridge exists.
+        // Keep NWCompat's DOM popup only for non-Android hosts.
+        if (!androidBridgeConnected) {
+            const el = nwcompat.createAchievementElement(info.name, info.description, info.img, id);
+            document.querySelector(".nwcompat-achievement-area").appendChild(el);
+
+            setTimeout(() => {
+                document.getElementById(id)?.remove();
+            }, 5000);
+        }"""
+if source.count(toast_needle) != 1:
+    raise SystemExit("Expected one NWCompat DOM popup block; refusing an unsafe patch")
+source = source.replace(toast_needle, toast_replacement)
+path.write_text(source, encoding="utf-8")
 print(f"Patched generic Steam achievement bridge in {path}")

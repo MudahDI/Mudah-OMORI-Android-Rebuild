@@ -135,7 +135,6 @@ public final class AchievementManager {
             aliases.put("XD", "neutral_lol_sword");
             aliases.put("AINT_NOBODY_HERE_BUT_US_CHICKENS", "neutral_chicken");
             aliases.put("THE_CURRENCY_OF_THE_FUTURE", "neutral_currency");
-            aliases.put("GOOD_DOG_2", "neutral_good_dog_question");
             aliases.put("SOUS_CHEF", "neutral_sous_chef");
             aliases.put("EVERYONE_IS_A_CRITIC", "neutral_critics");
             aliases.put("UNBREAD_TWINS", "neutral_unbread_twins");
