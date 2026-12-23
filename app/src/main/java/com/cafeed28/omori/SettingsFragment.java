@@ -15,6 +15,7 @@ import android.os.Environment;
 import android.provider.Settings;
 import android.provider.DocumentsContract;
 import android.util.Log;
+import android.view.View;
 import android.widget.Toast;
 import android.widget.SeekBar;
 import android.widget.LinearLayout;
@@ -191,6 +192,29 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     public void onResume() {
         super.onResume();
         updatePreferences(mPreferences);
+        androidx.recyclerview.widget.RecyclerView list = getListView();
+        if (list != null) {
+            list.setFocusable(true);
+            list.setFocusableInTouchMode(false);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) list.setDefaultFocusHighlightEnabled(true);
+            list.post(() -> { if (isAdded() && list.isShown() && !list.hasFocus()) list.requestFocus(); });
+            list.setOnKeyListener((view, keyCode, event) -> {
+                if (event.getAction() == android.view.KeyEvent.ACTION_UP
+                        && (keyCode == android.view.KeyEvent.KEYCODE_ESCAPE
+                        || keyCode == android.view.KeyEvent.KEYCODE_BACK
+                        || keyCode == android.view.KeyEvent.KEYCODE_BUTTON_B)) {
+                    requireActivity().onBackPressed();
+                    return true;
+                }
+                if (event.getAction() == android.view.KeyEvent.ACTION_UP
+                        && keyCode == android.view.KeyEvent.KEYCODE_BUTTON_A) {
+                    View focused = list.findFocus();
+                    if (focused != null) focused.performClick();
+                    return true;
+                }
+                return false;
+            });
+        }
     }
 
     @Override
@@ -398,14 +422,23 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     }
 
     private void showSaveManager() {
-        new AlertDialog.Builder(requireContext())
-                .setTitle("Save Manager")
-                .setItems(new String[]{"Create backup now", "Restore a backup"}, (dialog, which) -> {
-                    if (which == 0) createManualBackup();
-                    else showBackupList();
-                })
+        java.util.List<File> backups = SaveManager.listBackups(requireContext());
+        CharSequence[] labels = new CharSequence[backups.size()];
+        for (int i = 0; i < backups.size(); i++) {
+            File backup = backups.get(i);
+            labels[i] = java.text.DateFormat.getDateTimeInstance().format(
+                    new java.util.Date(backup.lastModified())) + "  ·  " + backup.getName();
+        }
+        AlertDialog dialog = new AlertDialog.Builder(requireContext())
+                .setTitle("Save Backup Manager")
+                .setItems(labels, (d, which) -> confirmRestore(backups.get(which)))
+                .setPositiveButton("Backup Now", (d, which) -> createManualBackup())
                 .setNegativeButton("Close", null)
-                .show();
+                .create();
+        dialog.show();
+        if (backups.isEmpty()) {
+            dialog.setMessage("No backups yet. Select Backup Now to create the first snapshot.");
+        }
     }
 
     private void createManualBackup() {
@@ -445,7 +478,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
         CharSequence[] labels = new CharSequence[backups.size()];
         for (int i = 0; i < backups.size(); i++) {
-            labels[i] = backups.get(i).getName();
+            File backup = backups.get(i);
+            labels[i] = java.text.DateFormat.getDateTimeInstance().format(
+                    new java.util.Date(backup.lastModified())) + "  ·  " + backup.getName();
         }
         new AlertDialog.Builder(requireContext())
                 .setTitle("Choose a backup")

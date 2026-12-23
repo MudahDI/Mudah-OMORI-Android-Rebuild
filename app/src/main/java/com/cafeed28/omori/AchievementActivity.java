@@ -29,6 +29,7 @@ public class AchievementActivity extends Activity {
     private EditText search;
     private String selectedCategory = "All";
     private boolean showDescriptions = false;
+    private View initialFocus;
 
     private int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private boolean isDarkTheme() {
@@ -85,6 +86,10 @@ public class AchievementActivity extends Activity {
         for (String category : CATEGORIES) {
             Button chip = new Button(this);
             chip.setText(category);
+            chip.setFocusable(true);
+            chip.setFocusableInTouchMode(false);
+            chip.setBackgroundResource(android.R.drawable.btn_default);
+            if (initialFocus == null) initialFocus = chip;
             chip.setTextSize(11);
             chip.setAllCaps(false);
             chip.setMinHeight(dp(38));
@@ -122,6 +127,7 @@ public class AchievementActivity extends Activity {
             @Override public void afterTextChanged(Editable s) {}
         });
         renderList();
+        if (initialFocus != null) initialFocus.requestFocus();
     }
 
     @Override protected void onResume() { super.onResume(); AchievementManager.syncFromNwCompat(this); if (list != null) renderList(); }
@@ -190,6 +196,28 @@ public class AchievementActivity extends Activity {
                     renderList();
                 }).show());
         bulk.addView(resetAll, new LinearLayout.LayoutParams(0, dp(44), 1f));
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        int code = event.getKeyCode();
+        if (event.getAction() == android.view.KeyEvent.ACTION_UP
+                && (code == android.view.KeyEvent.KEYCODE_ESCAPE
+                || code == android.view.KeyEvent.KEYCODE_BACK
+                || code == android.view.KeyEvent.KEYCODE_BUTTON_B)) {
+            finish();
+            return true;
+        }
+        if (event.isFromSource(android.view.InputDevice.SOURCE_GAMEPAD)
+                && code == android.view.KeyEvent.KEYCODE_BUTTON_A) {
+            android.view.KeyEvent mapped = new android.view.KeyEvent(event.getDownTime(),
+                    event.getEventTime(), event.getAction(),
+                    android.view.KeyEvent.KEYCODE_DPAD_CENTER, event.getRepeatCount(),
+                    event.getMetaState(), event.getDeviceId(), event.getScanCode(),
+                    event.getFlags(), event.getSource());
+            return super.dispatchKeyEvent(mapped);
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     private void renderList() {
