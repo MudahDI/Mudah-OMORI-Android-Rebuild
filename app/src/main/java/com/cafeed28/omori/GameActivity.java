@@ -332,7 +332,7 @@ public class GameActivity extends Activity {
                             break;
                         case 3:
                             mKeepGamePaused = true;
-                            showQuickBackupManager();
+                            runQuickBackup();
                             break;
                         default:
                             break;
@@ -376,7 +376,11 @@ public class GameActivity extends Activity {
                 message = backup == null ? "No save data found." : "Backup created: " + backup.getName();
             } catch (Exception e) { message = "Backup failed: " + e.getMessage(); }
             final String result = message;
-            runOnUiThread(() -> Toast.makeText(this, result, Toast.LENGTH_LONG).show());
+            runOnUiThread(() -> {
+                Toast.makeText(this, result, Toast.LENGTH_LONG).show();
+                mKeepGamePaused = false;
+                if (mActivityResumed && !isFinishing() && !isDestroyed()) GameCompatibility.resumeGame(mWebView);
+            });
         }).start();
     }
 
