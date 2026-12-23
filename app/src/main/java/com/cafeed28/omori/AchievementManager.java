@@ -68,7 +68,7 @@ public final class AchievementManager {
                     Files.move(temp.toPath(), target.toPath(),
                             java.nio.file.StandardCopyOption.ATOMIC_MOVE,
                             java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+                } catch (java.nio.file.AtomicMoveNotSupportedException | UnsupportedOperationException unsupported) {
                     Files.move(temp.toPath(), target.toPath(),
                             java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 }

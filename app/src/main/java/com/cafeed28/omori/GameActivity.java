@@ -106,8 +106,9 @@ public class GameActivity extends Activity {
 
     void showAchievementUnlocked(String achievementId) {
         OmoriAchievementCatalog.Item item = OmoriAchievementCatalog.find(achievementId);
-        if (item == null || !mActivityResumed || isFinishing() || isDestroyed()) return;
+        if (item == null) return;
         runOnUiThread(() -> {
+            if (!mActivityResumed || isFinishing() || isDestroyed()) return;
             View decor = getWindow().getDecorView();
             if (!(decor instanceof FrameLayout) || isFinishing() || isDestroyed()) return;
             FrameLayout root = (FrameLayout) decor;
