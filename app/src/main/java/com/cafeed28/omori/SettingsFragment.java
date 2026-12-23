@@ -191,6 +191,23 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     public void onResume() {
         super.onResume();
         updatePreferences(mPreferences);
+        androidx.recyclerview.widget.RecyclerView list = getListView();
+        if (list != null) {
+            list.setFocusable(true);
+            list.setFocusableInTouchMode(false);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) list.setDefaultFocusHighlightEnabled(true);
+            list.post(() -> { if (isAdded() && list.isShown() && !list.hasFocus()) list.requestFocus(); });
+            list.setOnKeyListener((view, keyCode, event) -> {
+                if (event.getAction() == android.view.KeyEvent.ACTION_UP
+                        && (keyCode == android.view.KeyEvent.KEYCODE_ESCAPE
+                        || keyCode == android.view.KeyEvent.KEYCODE_BACK
+                        || keyCode == android.view.KeyEvent.KEYCODE_BUTTON_B)) {
+                    requireActivity().onBackPressed();
+                    return true;
+                }
+                return false;
+            });
+        }
     }
 
     @Override
