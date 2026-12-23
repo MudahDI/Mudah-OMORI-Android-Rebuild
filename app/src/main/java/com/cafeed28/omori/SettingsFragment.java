@@ -205,6 +205,12 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                     requireActivity().onBackPressed();
                     return true;
                 }
+                if (event.getAction() == android.view.KeyEvent.ACTION_UP
+                        && keyCode == android.view.KeyEvent.KEYCODE_BUTTON_A) {
+                    View focused = list.findFocus();
+                    if (focused != null) focused.performClick();
+                    return true;
+                }
                 return false;
             });
         }
