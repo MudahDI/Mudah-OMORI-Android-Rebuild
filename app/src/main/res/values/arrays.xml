@@ -10,4 +10,14 @@
         <item>dark</item>
         <item>system</item>
     </string-array>
+    <string-array name="virtual_pad_mode_entries">
+        <item>Auto</item>
+        <item>Always Show</item>
+        <item>Always Hide</item>
+    </string-array>
+    <string-array name="virtual_pad_mode_values">
+        <item>auto</item>
+        <item>always_show</item>
+        <item>always_hide</item>
+    </string-array>
 </resources>
