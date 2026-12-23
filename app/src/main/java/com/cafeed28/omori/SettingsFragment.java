@@ -15,6 +15,7 @@ import android.os.Environment;
 import android.provider.Settings;
 import android.provider.DocumentsContract;
 import android.util.Log;
+import android.view.View;
 import android.widget.Toast;
 import android.widget.SeekBar;
 import android.widget.LinearLayout;
